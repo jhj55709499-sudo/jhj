@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>DS BATTLE ROYALE - 커스텀 배틀로얄 v2 (가로 · 대형 맵)</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  html,body { width:100%; height:100%; overflow:hidden; background:radial-gradient(circle at 50% 15%,#163056 0%,#091529 52%,#050b16 100%); color:#f3f7ff; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  .screen { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; padding:14px; overflow-y:auto; }
+  .screen.active { display:flex; }
+
+  /* 가로 화면에서 카드 폭과 배치를 넓게 최적화 */
+  .hero { width:100%; max-width:460px; text-align:center; padding:16px 14px 12px; border-radius:22px 22px 0 0; background:linear-gradient(160deg,#123c6e 0%,#1b2860 55%,#0c1830 100%); border:1px solid rgba(90,224,210,.35); border-bottom:none; box-shadow:0 12px 30px rgba(0,0,0,.45); }
+  .eyebrow { font-size:11px; letter-spacing:2px; color:#ffe07a; font-weight:700; margin-bottom:5px; }
+  .hero h1 { font-size:28px; line-height:1.05; font-weight:900; letter-spacing:.5px; background:linear-gradient(180deg,#fff6b8 0%,#ffc43d 55%,#ff8a1f 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; text-shadow:0 4px 18px rgba(255,166,0,.28); }
+  .subtitle { margin-top:5px; font-size:12px; letter-spacing:2px; color:#9be7ff; font-weight:700; }
+  .card { width:100%; max-width:460px; background:rgba(11,24,46,.94); border:1px solid rgba(72,229,194,.4); border-radius:0 0 22px 22px; padding:15px; box-shadow:0 20px 44px rgba(0,0,0,.55); }
+
+  @media (orientation: landscape) and (min-width: 680px) {
+    .screen:not(#gameScreen) { flex-direction:row; gap:14px; padding:16px 24px; }
+    .hero { max-width:300px; height:auto; border-radius:22px; border:1px solid rgba(90,224,210,.35); padding:22px 18px; }
+    .card { max-width:520px; border-radius:22px; }
+  }
+
+  .mode-badge { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:800; color:#7df2da; margin-bottom:8px; }
+  .room-banner { background:rgba(34,72,138,.45); border:1px solid rgba(110,173,255,.5); border-radius:12px; padding:10px 14px; font-size:14px; font-weight:800; color:#eaf3ff; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; }
+  label { display:block; font-size:12px; font-weight:700; color:#b7c9e6; margin-bottom:4px; }
+  input { width:100%; padding:10px 12px; border-radius:12px; border:1px solid rgba(132,168,224,.35); background:#071122; color:#fff; font-size:15px; font-weight:700; margin-bottom:10px; outline:none; }
+  input:focus { border-color:#46e5c2; } input[readonly] { color:#b9d7ff; background:#0a172e; }
+  .btn { width:100%; border:none; border-radius:12px; padding:11px 14px; font-size:15px; font-weight:900; cursor:pointer; transition:transform .08s ease,opacity .15s ease; }
+  .btn:active { transform:scale(.98); } .btn:disabled { opacity:.45; cursor:default; }
+  .btn-primary { background:linear-gradient(90deg,#34e5b5 0%,#37c8f5 100%); color:#052026; }
+  .btn-gold { background:linear-gradient(90deg,#ffd15c 0%,#ff9d2e 100%); color:#241200; }
+  .btn-ghost { background:rgba(255,255,255,.08); color:#d7e6ff; border:1px solid rgba(255,255,255,.18); }
+  .btn-sm { padding:8px 11px; font-size:12px; border-radius:10px; width:auto; }
+  .row { display:flex; gap:8px; } .row>* { flex:1; }
+  .host-box { margin-top:10px; padding:10px; border-radius:14px; border:1px solid rgba(255,209,92,.45); background:rgba(255,196,61,.08); }
+  .copy-msg { font-size:12px; color:#6df2cb; font-weight:700; margin-top:5px; min-height:15px; word-break:break-all; }
+  .quiz-box { background:rgba(8,18,36,.9); border:1px solid rgba(114,179,255,.35); border-radius:14px; padding:10px 12px; margin-bottom:8px; }
+  .quiz-q { font-size:16px; font-weight:900; margin-bottom:7px; color:#fff6cf; }
+  .quiz-opts { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .trait-preview { display:flex; align-items:center; gap:10px; padding:9px 11px; border-radius:14px; background:rgba(22,42,76,.72); border:1px solid rgba(90,224,210,.35); margin-bottom:8px; }
+  .trait-circle { width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:21px; font-weight:900; flex-shrink:0; border:3px solid #fff; box-shadow:0 0 14px rgba(255,255,255,.25); }
+  .tier-badge { display:inline-block; padding:2px 6px; border-radius:6px; font-size:11px; font-weight:900; margin-left:5px; background:#274472; color:#ffe07a; vertical-align:middle; }
+  .tier-badge.tier-s { background:linear-gradient(90deg,#ffd15c,#ff7a1f); color:#1e0f00; }
+  .roster { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 8px; }
+  .roster-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:999px; background:rgba(255,255,255,.08); font-size:11.5px; font-weight:700; }
+  .chip-dot { width:18px; height:18px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:10px; border:1.5px solid #fff; }
+
+  #gameScreen { padding:0; justify-content:stretch; }
+  #hudTop { position:fixed; top:10px; left:10px; right:10px; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; z-index:10; pointer-events:none; }
+  .hud-left { display:flex; flex-direction:column; gap:6px; }
+  .hud-pill { background:rgba(6,15,31,.86); border:1px solid rgba(116,186,255,.45); border-radius:12px; padding:7px 11px; font-size:12px; font-weight:800; pointer-events:auto; line-height:1.35; }
+  #rotateHint { display:none; background:rgba(255,196,61,.18); border-color:#ffd15c; color:#ffe99c; }
+  @media (orientation: portrait) {
+    #rotateHint { display:block; }
+  }
+  #minimapCanvas { width:148px; height:92px; border-radius:10px; background:rgba(5,13,27,.88); border:1.5px solid rgba(116,186,255,.55); pointer-events:auto; }
+  .hud-right { display:flex; gap:6px; pointer-events:auto; }
+
+  #arena { width:100%; height:100%; display:block; touch-action:none; }
+  #controlsLayer { position:fixed; left:0; right:0; bottom:18px; padding:0 24px; display:flex; align-items:flex-end; justify-content:space-between; pointer-events:none; z-index:12; }
+  #joystickZone { width:132px; height:132px; border-radius:50%; background:rgba(255,255,255,.08); border:2px solid rgba(102,232,206,.55); position:relative; pointer-events:auto; touch-action:none; }
+  #joystickKnob { width:54px; height:54px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#9affea,#29c9a6); border:2px solid #fff; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); box-shadow:0 6px 16px rgba(0,0,0,.45); pointer-events:none; }
+  #skillBtn { width:98px; height:98px; border-radius:50%; border:3px solid #ffe07a; background:radial-gradient(circle at 35% 30%,#3b6fd8,#182b63); color:#fff; font-weight:900; font-size:12px; text-align:center; line-height:1.25; padding:6px; pointer-events:auto; cursor:pointer; box-shadow:0 8px 22px rgba(0,0,0,.5); }
+  #skillBtn.cooling { opacity:.62; border-color:#7c8da8; }
+  .result-overlay { position:fixed; inset:0; background:rgba(4,10,22,.78); display:none; align-items:center; justify-content:center; z-index:20; padding:18px; }
+  .result-overlay.active { display:flex; }
+  .result-card { width:100%; max-width:340px; background:#0c1b36; border:2px solid #ffd15c; border-radius:20px; padding:22px 18px; text-align:center; }
+  .result-card h2 { font-size:24px; color:#ffd86b; margin-bottom:8px; }
+  .muted { color:#9fb5d6; font-size:11.5px; line-height:1.38; }
+</style>
+</head>
+<body>
+<section id="entryScreen" class="screen active">
+  <div class="hero"><div class="eyebrow">★ CLASSROOM EVOLUTION · WIDE MAP ★</div><h1>DS BATTLE<br />ROYALE</h1><div class="subtitle">HORIZONTAL · QUIZ · SURVIVE</div></div>
+  <div class="card">
+    <div class="mode-badge" id="entryModeBadge">👑 방장 입장 및 방 관리</div>
+    <div class="room-banner"><span id="roomBannerText">ROOM 954417 · 방장 방</span><span id="rolePill" style="font-size:11px;color:#ffd86b;">방장</span></div>
+    <label for="roomInput">방 번호</label><input id="roomInput" type="text" value="954417" maxlength="10" />
+    <label for="nameInput">이름</label><input id="nameInput" type="text" placeholder="닉네임을 입력하세요" maxlength="12" />
+    <button id="enterBtn" type="button" class="btn btn-primary">가로 모드로 입장 →</button>
+    <div id="hostShareBox" class="host-box"><div style="font-size:12px;font-weight:900;color:#ffd86b;margin-bottom:8px;">방장 전용 초대 링크 공유</div><div class="row"><button id="copyLinkBtn" type="button" class="btn btn-gold btn-sm">초대 링크 복사</button><button id="previewGuestBtn" type="button" class="btn btn-ghost btn-sm">참가자 화면 보기</button></div><div id="copyStatus" class="copy-msg">&nbsp;</div></div>
+  </div>
+</section>
+<section id="lobbyScreen" class="screen">
+  <div class="hero"><div class="eyebrow">TRAIT QUIZ &amp; REROLL</div><h1 style="font-size:25px;">특성 뽑기 대기실</h1><div class="subtitle" id="lobbyRoomLabel">ROOM 954417 · 2400×1500 맵</div></div>
+  <div class="card">
+    <div class="trait-preview"><div id="myTraitCircle" class="trait-circle">🐷</div><div style="flex:1;min-width:0;"><div id="myTraitName" style="font-size:15px;font-weight:900;">꿀꿀이</div><div class="muted" id="myTraitDesc">특성 설명이 표시됩니다.</div></div><button id="rerollBtn" type="button" class="btn btn-gold btn-sm" disabled>리롤 (1)</button></div>
+    <div class="quiz-box"><div style="font-size:11px;color:#7ed8ff;font-weight:800;margin-bottom:4px;">문제를 맞히면 특성 리롤 +1회</div><div id="quizQuestion" class="quiz-q">7 × 8 = ?</div><div id="quizOptions" class="quiz-opts">선택지 로딩 중</div><div id="quizFeedback" class="copy-msg" style="margin-top:5px;">&nbsp;</div></div>
+    <div style="font-size:12px;font-weight:800;color:#b7c9e6;">참가자 현황</div><div id="rosterList" class="roster">참가자 로딩 중</div>
+    <div id="lobbyHostLinkWrap" class="row" style="margin-bottom:8px;"><button id="lobbyCopyLinkBtn" type="button" class="btn btn-ghost btn-sm">방장 초대 링크 복사</button></div>
+    <button id="startBattleBtn" type="button" class="btn btn-primary">가로 배틀 시작 →</button>
+  </div>
+</section>
+<section id="gameScreen" class="screen">
+  <div id="hudTop">
+    <div class="hud-left">
+      <div class="hud-pill" id="hudStatus">생존 4명 · 내 HP 100</div>
+      <div class="hud-pill" id="rotateHint">↔ 기기를 가로로 돌리면 더 넓게 보입니다</div>
+    </div>
+    <div class="hud-right">
+      <canvas id="minimapCanvas" width="148" height="92" aria-label="미니맵"></canvas>
+      <button id="backLobbyBtn" type="button" class="btn btn-ghost btn-sm">대기실</button>
+    </div>
+  </div>
+  <canvas id="arena" aria-label="배틀로얄 전장">전장 캔버스</canvas>
+  <div id="controlsLayer"><div id="joystickZone"><div id="joystickKnob">이동</div></div><button id="skillBtn" type="button">스킬 사용</button></div>
+</section>
+<div id="resultOverlay" class="result-overlay"><div class="result-card"><h2 id="resultTitle">경기 종료</h2><p id="resultSub" class="muted" style="font-size:14px;margin-bottom:14px;">결과 집계 중</p><button id="restartBtn" type="button" class="btn btn-primary">대기실로 돌아가기</button></div></div>
+<script>
+(() => {
+  const TRAITS = [
+    { id:"piggy", name:"꿀꿀이", mark:"🐷", tier:"E", awakenedTier:"S", color:"#ff8ab8", desc:"기본 스킬 이속 감소 · 3,6,9..회 사용 시 1.5초 기절 및 0.1초 뒤 스킬 중단·10초 쿨타임(각성 포함) · 1킬 시 각성(S)" },
+    { id:"ray", name:"가오", mark:"⚡", tier:"C", awakenedTier:"S", color:"#5be7ff", desc:"평타 동일 · 10초 쿨타임 직선 빛광선(0.2초당 1데미지, 총 5초) · 2킬 시 각성(S): 큰 부채꼴 광선(데미지 동일)" },
+    { id:"factor", name:"인수분해", mark:"(x)", tier:"D", awakenedTier:"S", color:"#4da3ff", desc:"스킬 후 특별 평타 적중 시 주위에 10 HP 드롭 · 스킬로 30 HP 이상 드롭 시 각성(S): 본인 +10 / 상대 -20" },
+    { id:"caterpillar", name:"호랑나비 애벌레", mark:"🐛", awakenedMark:"🦋", tier:"D", awakenedTier:"S", color:"#6ad95b", desc:"5초 지속 독가루(초당 5d) · 1~3회 사용 중 번데기(5초 정지·HP -30) 생존 시 나방(S): 범위 확대·초당 10d" },
+    { id:"iron_panty", name:"아이언 팬티", mark:"🩲", tier:"C", awakenedTier:"S", color:"#c0c8d4", desc:"스킬: 보호막 +25(10초 쿨타임, 중첩 가능·시간 만료 없음) · HP+보호막 150 달성 시 각성(S): 현재 보호막의 1/5만큼 평타 추가 데미지" }
+  ];
+
+  // 넓은 월드 맵 설정 (가로형 대형 전장)
+  const WORLD_WIDTH = 2400;
+  const WORLD_HEIGHT = 1500;
+  const MAX_HP = 100;
+  const DOT_INTERVAL = 0.25;
+  const DOT_DAMAGE = 3;
+  const SKILL_COOLDOWN = 10;
+  const PLAYER_RADIUS = 22;
+  const CONE_RADIUS = PLAYER_RADIUS * 2;
+  const CONE_HALF_ANGLE = Math.PI * 0.34;
+  const BASE_SPEED = 225;
+  const BOT_BASE_SPEED = 115;
+  const PIGGY_BASE_RADIUS = 72;
+  const ORB_RADIUS = 12;
+  const RAY_DURATION = 5.0;
+  const RAY_TICK = 0.2;
+  const RAY_DAMAGE = 1;
+  const RAY_STRAIGHT_LENGTH = 280;
+  const RAY_STRAIGHT_HALF_WIDTH = 16;
+  const RAY_FAN_RADIUS = 250;
+  const RAY_FAN_HALF_ANGLE = Math.PI * 0.42;
+
+  const params = new URLSearchParams(window.location.search);
+  const urlRoom = params.get("room");
+  let isHost = !urlRoom && params.get("role") !== "guest";
+  let roomCode = (urlRoom || "954417").replace(/[^a-zA-Z0-9]/g, "").slice(0, 10) || "954417";
+  let myName = "방장", myTraitIndex = 0, rerollCount = 1, currentAnswer = 0;
+
+  const entryScreen=document.getElementById("entryScreen"), lobbyScreen=document.getElementById("lobbyScreen"), gameScreen=document.getElementById("gameScreen"), resultOverlay=document.getElementById("resultOverlay");
+  const entryModeBadge=document.getElementById("entryModeBadge"), roomBannerText=document.getElementById("roomBannerText"), rolePill=document.getElementById("rolePill"), roomInput=document.getElementById("roomInput"), nameInput=document.getElementById("nameInput"), enterBtn=document.getElementById("enterBtn"), hostShareBox=document.getElementById("hostShareBox"), copyLinkBtn=document.getElementById("copyLinkBtn"), previewGuestBtn=document.getElementById("previewGuestBtn"), copyStatus=document.getElementById("copyStatus");
+  const lobbyRoomLabel=document.getElementById("lobbyRoomLabel"), myTraitCircle=document.getElementById("myTraitCircle"), myTraitName=document.getElementById("myTraitName"), myTraitDesc=document.getElementById("myTraitDesc"), rerollBtn=document.getElementById("rerollBtn"), quizQuestion=document.getElementById("quizQuestion"), quizOptions=document.getElementById("quizOptions"), quizFeedback=document.getElementById("quizFeedback"), rosterList=document.getElementById("rosterList"), lobbyHostLinkWrap=document.getElementById("lobbyHostLinkWrap"), lobbyCopyLinkBtn=document.getElementById("lobbyCopyLinkBtn"), startBattleBtn=document.getElementById("startBattleBtn");
+  const hudStatus=document.getElementById("hudStatus"), backLobbyBtn=document.getElementById("backLobbyBtn"), skillBtn=document.getElementById("skillBtn"), resultTitle=document.getElementById("resultTitle"), resultSub=document.getElementById("resultSub"), restartBtn=document.getElementById("restartBtn");
+  const minimapCanvas=document.getElementById("minimapCanvas"), miniCtx=minimapCanvas.getContext("2d");
+
+  async function tryLockLandscape() {
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === "function") {
+        await screen.orientation.lock("landscape");
+      }
+    } catch {}
+  }
+
+  function showScreen(el) { [entryScreen,lobbyScreen,gameScreen].forEach(s=>s.classList.remove("active")); el.classList.add("active"); }
+  function buildInviteUrl() { const base=window.location.href.split("?")[0]; const code=roomInput.value.trim()||roomCode||"954417"; return `${base}?room=${encodeURIComponent(code)}`; }
+  async function copyInviteLink(targetEl) { if(!isHost)return; const link=buildInviteUrl(); try { await navigator.clipboard.writeText(link); targetEl.textContent=`복사 완료: ${link}`; } catch { targetEl.textContent=`초대 링크: ${link}`; } }
+  function applyRoleView() {
+    roomInput.value=roomCode;
+    if(isHost) { entryModeBadge.textContent="👑 방장 입장 및 방 관리"; roomBannerText.textContent=`ROOM ${roomCode} · 방장 개설 방`; rolePill.textContent="방장"; roomInput.readOnly=false; enterBtn.textContent="방장으로 입장 →"; hostShareBox.style.display="block"; lobbyHostLinkWrap.style.display="flex"; }
+    else { entryModeBadge.textContent="🎮 학생 입장"; roomBannerText.textContent=`ROOM ${roomCode} · 초대받은 방`; rolePill.textContent="참가자"; roomInput.readOnly=true; enterBtn.textContent="학생 입장 →"; hostShareBox.style.display="none"; lobbyHostLinkWrap.style.display="none"; }
+  }
+  copyLinkBtn.addEventListener("click",()=>copyInviteLink(copyStatus));
+  lobbyCopyLinkBtn.addEventListener("click",()=>copyInviteLink(quizFeedback));
+  previewGuestBtn.addEventListener("click",()=>{ roomCode=roomInput.value.trim()||"954417"; isHost=false; copyStatus.innerHTML="&nbsp;"; applyRoleView(); });
+  enterBtn.addEventListener("click",()=>{ tryLockLandscape(); roomCode=(roomInput.value.trim()||"954417").slice(0,10); myName=nameInput.value.trim()||(isHost?"방장":"학생"); lobbyRoomLabel.textContent=`ROOM ${roomCode} · 2400×1500 맵`; updateTraitUI(); renderRoster(); makeQuiz(); showScreen(lobbyScreen); });
+
+  function updateTraitUI() {
+    const t=TRAITS[myTraitIndex]; myTraitCircle.textContent=t.mark; myTraitCircle.style.fontSize=t.mark.length>2?"14px":"21px"; myTraitCircle.style.background=t.color;
+    myTraitName.innerHTML=`${t.name}<span class="tier-badge ${t.awakenedTier==="S"?"tier-s":""}">${t.tier}티어 → 각성 ${t.awakenedTier}</span>`;
+    myTraitDesc.textContent=t.desc; rerollBtn.textContent=`리롤 (${rerollCount})`; rerollBtn.disabled=rerollCount<=0;
+  }
+  rerollBtn.addEventListener("click",()=>{ if(rerollCount<=0)return; rerollCount--; myTraitIndex=(myTraitIndex+1)%TRAITS.length; updateTraitUI(); renderRoster(); });
+
+  function makeQuiz() {
+    const a=3+Math.floor(Math.random()*9), b=3+Math.floor(Math.random()*9); currentAnswer=a*b; quizQuestion.textContent=`${a} × ${b} = ?`;
+    const set=new Set([currentAnswer]); while(set.size<4){ const offset=(Math.floor(Math.random()*7)-3)*(Math.random()>.5?2:3); const cand=currentAnswer+(offset===0?4:offset); if(cand>0)set.add(cand); }
+    const choices=Array.from(set).sort(()=>Math.random()-.5); quizOptions.innerHTML="";
+    choices.forEach(num=>{ const bEl=document.createElement("button"); bEl.type="button"; bEl.className="btn btn-ghost btn-sm"; bEl.textContent=String(num); bEl.addEventListener("click",()=>{ if(num===currentAnswer){rerollCount++;quizFeedback.textContent="정답! 리롤 1회를 얻었습니다.";updateTraitUI();}else quizFeedback.textContent="아쉬워요! 다음 문제를 풀어보세요."; makeQuiz(); }); quizOptions.appendChild(bEl); });
+  }
+  const botNames=["민수","서연","지훈"];
+  function renderRoster() {
+    rosterList.innerHTML=""; const meTrait=TRAITS[myTraitIndex]; const all=[{name:`${myName} (나)`,trait:meTrait}].concat(botNames.map((n,i)=>({name:n,trait:TRAITS[(myTraitIndex+i+1)%TRAITS.length]})));
+    all.forEach(p=>{const chip=document.createElement("span");chip.className="roster-chip";chip.innerHTML=`<span class="chip-dot" style="background:${p.trait.color}">${p.trait.mark}</span>${p.name} (${p.trait.tier})`;rosterList.appendChild(chip);});
+  }
+
+  const canvas=document.getElementById("arena"), ctx=canvas.getContext("2d"), joystickZone=document.getElementById("joystickZone"), joystickKnob=document.getElementById("joystickKnob");
+  let width=0,height=0,camX=0,camY=0,running=false,rafId=0,lastTime=0,joyActiveId=null,joyVec={x:0,y:0},units=[],poisonClouds=[],hpOrbs=[],lightBeams=[],floatTexts=[],hazards=[],skillRemain=0;
+  function resetJoystick(){joyActiveId=null;joyVec.x=0;joyVec.y=0;joystickKnob.style.transform="translate(-50%,-50%)";}
+  function resizeCanvas(){const dpr=Math.min(window.devicePixelRatio||1,2);width=Math.max(320,window.innerWidth);height=Math.max(320,window.innerHeight);canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+  window.addEventListener("resize",resizeCanvas); window.addEventListener("blur",resetJoystick);
+  function normalizeAngle(a){while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;return a;}
+  function addFloatText(x,y,text,color){if(floatTexts.length>42)floatTexts.shift();floatTexts.push({x,y,text,color,life:.85});}
+  function currentTierOf(u){return u.awakened?u.trait.awakenedTier:u.trait.tier;}
+  function currentMarkOf(u){if(u.trait.id==="caterpillar"){if(u.chrysalisTimer>0)return "🫘";if(u.awakened)return u.trait.awakenedMark;}return u.trait.mark;}
+  function clampWorldX(x){return Math.max(PLAYER_RADIUS+18,Math.min(WORLD_WIDTH-PLAYER_RADIUS-18,x));}
+  function clampWorldY(y){return Math.max(PLAYER_RADIUS+18,Math.min(WORLD_HEIGHT-PLAYER_RADIUS-18,y));}
+  function updateCamera(){
+    const me=units[0];
+    if(!me)return;
+    const targetX=me.x-width*.5, targetY=me.y-height*.5;
+    const maxCamX=Math.max(0,WORLD_WIDTH-width), maxCamY=Math.max(0,WORLD_HEIGHT-height);
+    camX=Math.max(0,Math.min(maxCamX,targetX));
+    camY=Math.max(0,Math.min(maxCamY,targetY));
+  }
+  function createUnit(id,name,isPlayer,trait,x,y,angle){
+    return {id,name,isPlayer,trait,x,y,angle,hp:MAX_HP,shieldHp:0,alive:true,awakened:false,kills:0,coneTimer:0,redTimer:0,coneActive:false,hitFlash:0,slowed:false,stunTimer:0,piggySkillCount:0,piggyActiveTimer:0,piggyAbortTimer:0,specialStrikeTimer:0,factorDroppedTotal:0,poisonUses:0,chrysalisTriggerUse:1+Math.floor(Math.random()*3),chrysalisTimer:0,chrysalisDamageTaken:0,aiDirTimer:0,aiSkillTimer:2.5+Math.random()*2.5,vx:0,vy:0};
+  }
+  function spawnBattle(){
+    resizeCanvas();
+    hazards=[
+      {x:WORLD_WIDTH*.34,y:WORLD_HEIGHT*.38,r:82},
+      {x:WORLD_WIDTH*.68,y:WORLD_HEIGHT*.62,r:88}
+    ];
+    poisonClouds=[];hpOrbs=[];lightBeams=[];floatTexts=[];resetJoystick();skillRemain=0;
+    const startX=WORLD_WIDTH*.25, startY=WORLD_HEIGHT*.5;
+    units=[createUnit("me",myName,true,TRAITS[myTraitIndex],startX,startY,0)];
+    botNames.forEach((bName,i)=>{
+      const ang=(i/botNames.length)*Math.PI*2+.55;
+      const bx=clampWorldX(WORLD_WIDTH*.62+Math.cos(ang)*360);
+      const by=clampWorldY(WORLD_HEIGHT*.5+Math.sin(ang)*280);
+      const t=TRAITS[(myTraitIndex+i+1)%TRAITS.length];
+      units.push(createUnit(`bot_${i}`,bName,false,t,bx,by,ang+Math.PI));
+    });
+    updateCamera();
+    resultOverlay.classList.remove("active");running=true;lastTime=performance.now();cancelAnimationFrame(rafId);rafId=requestAnimationFrame(loop);
+  }
+  function applyDamage(target,dmg,attacker){
+    if(!target.alive||dmg<=0)return;
+    if(target.shieldHp>0){const absorbed=Math.min(target.shieldHp,dmg);target.shieldHp=Math.max(0,target.shieldHp-absorbed);dmg-=absorbed;}
+    if(dmg>0)target.hp=Math.max(0,target.hp-dmg);
+    target.hitFlash=.12;
+    if(target.hp<=0){target.hp=0;target.alive=false;if(attacker&&attacker.alive&&attacker.id!==target.id){attacker.kills++;
+      if(attacker.trait.id==="piggy"&&!attacker.awakened){attacker.awakened=true;addFloatText(attacker.x,attacker.y-36,"꿀꿀이 각성! (S티어)","#ffd86b");}
+      if(attacker.trait.id==="ray"&&!attacker.awakened&&attacker.kills>=2){attacker.awakened=true;addFloatText(attacker.x,attacker.y-36,"가오 각성! 부채꼴 광선 (S티어)","#7df6ff");}
+    }}
+  }
+  function checkIronAwakening(u){
+    if(u.trait.id==="iron_panty"&&!u.awakened&&u.hp+u.shieldHp>=150){u.awakened=true;addFloatText(u.x,u.y-42,"아이언 팬티 각성! (S티어)","#ffd86b");}
+  }
+  function dropFactorHp(owner,victim){
+    const dropAmt=Math.min(10,victim.hp);if(dropAmt<=0)return;applyDamage(victim,dropAmt,owner);
+    const angle=Math.random()*Math.PI*2,ox=clampWorldX(victim.x+Math.cos(angle)*46),oy=clampWorldY(victim.y+Math.sin(angle)*46);
+    hpOrbs.push({x:ox,y:oy,ownerId:owner.id,awakenedTrap:owner.awakened,age:0});owner.factorDroppedTotal+=10;addFloatText(victim.x,victim.y-28,"-10 HP 드롭","#85c7ff");
+    if(!owner.awakened&&owner.factorDroppedTotal>=30){owner.awakened=true;addFloatText(owner.x,owner.y-42,"인수분해 각성! (S티어)","#ffd86b");}
+  }
+  function triggerTraitSkill(u){
+    if(!u.alive||u.chrysalisTimer>0||u.stunTimer>0)return;
+    if(u.trait.id==="piggy"){
+      u.piggySkillCount++;const isThirdMultiple=u.piggySkillCount%3===0,radius=u.awakened?PIGGY_BASE_RADIUS*2:PIGGY_BASE_RADIUS;
+      if(isThirdMultiple){u.piggyActiveTimer=0;u.piggyAbortTimer=.1;units.forEach(other=>{if(!other.alive||other.id===u.id)return;if(Math.hypot(other.x-u.x,other.y-u.y)<=radius+PLAYER_RADIUS){other.stunTimer=Math.max(other.stunTimer,1.5);addFloatText(other.x,other.y-28,"1.5초 기절!","#ffd86b");}});addFloatText(u.x,u.y-34,`${u.piggySkillCount}회차 · 1.5초 기절(0.1초 후 종료)`,"#ff9ec7");}
+      else{u.piggyActiveTimer=5;u.piggyAbortTimer=0;addFloatText(u.x,u.y-30,"꿀꿀이 둔화 원!","#ff9ec7");}
+    }else if(u.trait.id==="ray"){
+      lightBeams.push({ownerId:u.id,isFan:u.awakened,angle:u.angle,remain:RAY_DURATION,tickAccum:RAY_TICK});addFloatText(u.x,u.y-30,u.awakened?"가오 부채꼴 빛광선!":"가오 직선 빛광선!","#7df6ff");
+    }else if(u.trait.id==="factor"){
+      u.specialStrikeTimer=5;const target=units.find(other=>other.alive&&other.id!==u.id&&Math.hypot(other.x-u.x,other.y-u.y)<=CONE_RADIUS+PLAYER_RADIUS+42);
+      if(target)dropFactorHp(u,target);else addFloatText(u.x,u.y-30,"특별 평타 장전!","#85c7ff");
+    }else if(u.trait.id==="caterpillar"){
+      u.poisonUses++;const isMoth=u.awakened;poisonClouds.push({ownerId:u.id,x:u.x,y:u.y,r:isMoth?152:92,dps:isMoth?10:5,remain:5,tickAccum:0});addFloatText(u.x,u.y-30,isMoth?"나방 독가루 (10d/초)":"독가루 살포 (5d/초)","#8ff27e");
+      if(!u.awakened&&u.chrysalisTimer<=0&&u.poisonUses===u.chrysalisTriggerUse){u.chrysalisTimer=5;u.chrysalisDamageTaken=0;u.coneActive=false;addFloatText(u.x,u.y-46,"번데기 변신! (5초 정지 · HP -30)","#ffe07a");}
+    }else if(u.trait.id==="iron_panty"){
+      u.shieldHp+=25;addFloatText(u.x,u.y-30,`보호막 +25 (총 ${u.shieldHp})`,"#c0e8ff");checkIronAwakening(u);
+    }
+  }
+  function isTargetHitByBeam(beam,owner,target){
+    if(!owner||!owner.alive)return false;const dx=target.x-owner.x,dy=target.y-owner.y,dist=Math.hypot(dx,dy);
+    if(beam.isFan){if(dist>RAY_FAN_RADIUS+PLAYER_RADIUS)return false;const dir=Math.atan2(dy,dx);return Math.abs(normalizeAngle(dir-beam.angle))<=RAY_FAN_HALF_ANGLE;}
+    const cosA=Math.cos(beam.angle),sinA=Math.sin(beam.angle),along=dx*cosA+dy*sinA,perp=Math.abs(-dx*sinA+dy*cosA);
+    return along>=-PLAYER_RADIUS&&along<=RAY_STRAIGHT_LENGTH+PLAYER_RADIUS&&perp<=RAY_STRAIGHT_HALF_WIDTH+PLAYER_RADIUS;
+  }
+  function updateJoystick(clientX,clientY){
+    const rect=joystickZone.getBoundingClientRect(),ox=rect.left+rect.width/2,oy=rect.top+rect.height/2,maxDist=rect.width*.36,dx=clientX-ox,dy=clientY-oy,dist=Math.hypot(dx,dy);
+    if(dist<4){joyVec.x=0;joyVec.y=0;joystickKnob.style.transform="translate(-50%,-50%)";return;}
+    const clamped=Math.min(dist,maxDist),nx=dx/dist,ny=dy/dist;joyVec.x=nx*(clamped/maxDist);joyVec.y=ny*(clamped/maxDist);joystickKnob.style.transform=`translate(calc(-50% + ${nx*clamped}px), calc(-50% + ${ny*clamped}px))`;
+  }
+  joystickZone.addEventListener("pointerdown",e=>{e.stopPropagation();joyActiveId=e.pointerId;try{joystickZone.setPointerCapture(e.pointerId);}catch{}updateJoystick(e.clientX,e.clientY);});
+  joystickZone.addEventListener("pointermove",e=>{if(e.pointerId!==joyActiveId)return;e.stopPropagation();updateJoystick(e.clientX,e.clientY);});
+  function releaseJoy(e){if(e.pointerId!==joyActiveId)return;e.stopPropagation();resetJoystick();}
+  joystickZone.addEventListener("pointerup",releaseJoy);joystickZone.addEventListener("pointercancel",releaseJoy);
+  skillBtn.addEventListener("click",e=>{e.stopPropagation();const me=units[0];if(!running||!me||!me.alive||me.chrysalisTimer>0||me.stunTimer>0||skillRemain>0)return;skillRemain=SKILL_COOLDOWN;triggerTraitSkill(me);});
+
+  function isInsideCone(attacker,target){
+    const dx=target.x-attacker.x,dy=target.y-attacker.y,dist=Math.hypot(dx,dy);if(dist>CONE_RADIUS+PLAYER_RADIUS)return false;
+    return Math.abs(normalizeAngle(Math.atan2(dy,dx)-attacker.angle))<=CONE_HALF_ANGLE;
+  }
+  function step(dt){
+    const me=units[0];if(skillRemain>0)skillRemain=Math.max(0,skillRemain-dt);
+    if(me){
+      if(me.chrysalisTimer>0){skillBtn.classList.add("cooling");skillBtn.innerHTML=`번데기 중<br />${me.chrysalisTimer.toFixed(1)}초`;}
+      else if(me.stunTimer>0){skillBtn.classList.add("cooling");skillBtn.innerHTML=`기절 중<br />${me.stunTimer.toFixed(1)}초`;}
+      else if(skillRemain>0){skillBtn.classList.add("cooling");skillBtn.innerHTML=`쿨타임<br />${skillRemain.toFixed(1)}초`;}
+      else{skillBtn.classList.remove("cooling");const label=me.trait.id==="iron_panty"?"보호막 +25":me.trait.id==="caterpillar"&&me.awakened?"나방 독가루":me.trait.id==="ray"&&me.awakened?"부채꼴 광선":me.trait.name;skillBtn.innerHTML=`${label}<br /><span style="font-size:10px;color:#ffe07a;">스킬 (10초)</span>`;}
+    }
+    units.forEach(u=>{
+      u.slowed=false;if(u.stunTimer>0)u.stunTimer=Math.max(0,u.stunTimer-dt);
+      if(u.piggyAbortTimer>0){u.piggyAbortTimer=Math.max(0,u.piggyAbortTimer-dt);if(u.piggyAbortTimer===0)u.piggyActiveTimer=0;}
+      if(u.piggyActiveTimer>0)u.piggyActiveTimer=Math.max(0,u.piggyActiveTimer-dt);
+      if(u.specialStrikeTimer>0)u.specialStrikeTimer=Math.max(0,u.specialStrikeTimer-dt);
+      if(u.hitFlash>0)u.hitFlash=Math.max(0,u.hitFlash-dt);
+      if(u.alive&&u.chrysalisTimer>0){
+        const prev=u.chrysalisTimer;u.chrysalisTimer=Math.max(0,u.chrysalisTimer-dt);const elapsed=prev-u.chrysalisTimer,targetDrain=Math.min(30,((5-u.chrysalisTimer)/5)*30),deltaDrain=targetDrain-u.chrysalisDamageTaken;
+        if(deltaDrain>0){u.chrysalisDamageTaken+=deltaDrain;u.hp=Math.max(0,u.hp-deltaDrain);if(u.hp<=0){u.hp=0;u.alive=false;}}
+        if(elapsed>0&&u.chrysalisTimer<=0&&u.alive){u.awakened=true;addFloatText(u.x,u.y-42,"나방 진화 완료! (S티어)","#ffd86b");}
+      }
+      checkIronAwakening(u);
+    });
+    units.forEach(src=>{if(!src.alive||src.trait.id!=="piggy")return;if(src.piggyActiveTimer>0){const radius=src.awakened?PIGGY_BASE_RADIUS*2:PIGGY_BASE_RADIUS;units.forEach(other=>{if(!other.alive||other.id===src.id)return;if(Math.hypot(other.x-src.x,other.y-src.y)<=radius+PLAYER_RADIUS)other.slowed=true;});}});
+    if(me&&me.alive&&me.chrysalisTimer<=0&&me.stunTimer<=0){
+      const mag=Math.hypot(joyVec.x,joyVec.y);let speed=BASE_SPEED;if(me.slowed)speed*=.55;
+      if(mag>.08){me.angle=Math.atan2(joyVec.y,joyVec.x);me.x+=joyVec.x*speed*dt;me.y+=joyVec.y*speed*dt;me.coneActive=true;}else me.coneActive=false;
+      me.x=clampWorldX(me.x);me.y=clampWorldY(me.y);
+    }else if(me)me.coneActive=false;
+    units.forEach(u=>{
+      if(!u.alive||u.isPlayer)return;u.aiSkillTimer-=dt;
+      if(u.aiSkillTimer<=0&&u.chrysalisTimer<=0&&u.stunTimer<=0){u.aiSkillTimer=SKILL_COOLDOWN;triggerTraitSkill(u);}
+      if(u.chrysalisTimer>0||u.stunTimer>0)return;u.aiDirTimer-=dt;
+      if(u.aiDirTimer<=0){u.aiDirTimer=1+Math.random()*1.4;const a=Math.random()*Math.PI*2;u.vx=Math.cos(a);u.vy=Math.sin(a);}
+      let bSpeed=BOT_BASE_SPEED;if(u.slowed)bSpeed*=.55;u.x+=u.vx*bSpeed*dt;u.y+=u.vy*bSpeed*dt;
+      if(u.x<=PLAYER_RADIUS+18||u.x>=WORLD_WIDTH-PLAYER_RADIUS-18)u.vx*=-1;
+      if(u.y<=PLAYER_RADIUS+18||u.y>=WORLD_HEIGHT-PLAYER_RADIUS-18)u.vy*=-1;
+      u.x=clampWorldX(u.x);u.y=clampWorldY(u.y);u.angle=Math.atan2(u.vy,u.vx);
+    });
+    updateCamera();
+    for(let i=lightBeams.length-1;i>=0;i--){
+      const beam=lightBeams[i];beam.remain-=dt;beam.tickAccum+=dt;const owner=units.find(u=>u.id===beam.ownerId);
+      while(beam.tickAccum>=RAY_TICK){beam.tickAccum-=RAY_TICK;if(owner&&owner.alive)units.forEach(u=>{if(!u.alive||u.id===beam.ownerId)return;if(isTargetHitByBeam(beam,owner,u)){applyDamage(u,RAY_DAMAGE,owner);addFloatText(u.x,u.y-22,`-${RAY_DAMAGE} 광선`,"#7df6ff");}});}
+      if(beam.remain<=0||!owner||!owner.alive)lightBeams.splice(i,1);
+    }
+    for(let i=poisonClouds.length-1;i>=0;i--){
+      const c=poisonClouds[i];c.remain-=dt;c.tickAccum+=dt;const owner=units.find(u=>u.id===c.ownerId);
+      while(c.tickAccum>=1){c.tickAccum-=1;units.forEach(u=>{if(!u.alive||u.id===c.ownerId)return;if(Math.hypot(u.x-c.x,u.y-c.y)<=c.r+PLAYER_RADIUS){applyDamage(u,c.dps,owner);addFloatText(u.x,u.y-24,`-${c.dps} 독`,"#8ff27e");}});}
+      if(c.remain<=0)poisonClouds.splice(i,1);
+    }
+    for(let i=hpOrbs.length-1;i>=0;i--){
+      const orb=hpOrbs[i];orb.age+=dt;if(orb.age<.35)continue;let picked=false;
+      for(const u of units){if(!u.alive)continue;if(Math.hypot(u.x-orb.x,u.y-orb.y)<=PLAYER_RADIUS+ORB_RADIUS){
+        const owner=units.find(x=>x.id===orb.ownerId);
+        if(orb.awakenedTrap){if(u.id===orb.ownerId){u.hp=Math.min(MAX_HP,u.hp+10);addFloatText(u.x,u.y-28,"+10 HP 회복","#6df2cb");}else{applyDamage(u,20,owner);addFloatText(u.x,u.y-28,"-20 HP 함정!","#ff6b6b");}}
+        else{u.hp=Math.min(MAX_HP,u.hp+10);addFloatText(u.x,u.y-28,"+10 HP","#6df2cb");}
+        checkIronAwakening(u);picked=true;break;
+      }}if(picked)hpOrbs.splice(i,1);
+    }
+    units.forEach(u=>{
+      if(!u.alive)return;
+      const inHazard=hazards.some(h=>Math.hypot(u.x-h.x,u.y-h.y)<=h.r+PLAYER_RADIUS);
+      if(inHazard){u.redTimer+=dt;while(u.redTimer>=DOT_INTERVAL){u.redTimer-=DOT_INTERVAL;applyDamage(u,DOT_DAMAGE,null);}}
+      else u.redTimer=0;
+      if(!u.isPlayer&&me&&me.alive&&me.coneActive&&isInsideCone(me,u)){
+        u.coneTimer+=dt;while(u.coneTimer>=DOT_INTERVAL){u.coneTimer-=DOT_INTERVAL;
+          const bonusDamage=me.trait.id==="iron_panty"&&me.awakened?me.shieldHp/5:0;
+          applyDamage(u,DOT_DAMAGE+bonusDamage,me);
+          if(me.trait.id==="factor"&&me.specialStrikeTimer>0){me.specialStrikeTimer=0;dropFactorHp(me,u);}
+        }
+      }else u.coneTimer=0;
+    });
+    for(let i=floatTexts.length-1;i>=0;i--){floatTexts[i].y-=28*dt;floatTexts[i].life-=dt;if(floatTexts[i].life<=0)floatTexts.splice(i,1);}
+    const aliveUnits=units.filter(u=>u.alive);
+    if(me){const awkLabel=me.awakened?" · 각성 S":` · ${currentTierOf(me)}티어`,shieldLabel=me.shieldHp>0?` · 보호막 ${Math.ceil(me.shieldHp)}`:"",bonusLabel=me.trait.id==="iron_panty"&&me.awakened?` · 평타 추가 +${(me.shieldHp/5).toFixed(1)}`:"";hudStatus.textContent=`생존 ${aliveUnits.length}명 · HP ${Math.ceil(me.hp)}${shieldLabel}${bonusLabel}${awkLabel} · 좌표 (${Math.round(me.x)}, ${Math.round(me.y)})`;}
+    if(!me.alive||aliveUnits.length<=1){running=false;if(!me.alive){resultTitle.textContent="탈락했습니다";resultSub.textContent="HP가 0이 되어 전장에서 제외되었습니다.";}else{const w=aliveUnits[0];resultTitle.textContent=`우승: ${w.name}`;resultSub.textContent=`${currentMarkOf(w)} ${w.trait.name} (${currentTierOf(w)}티어) 최후 생존!`;}resultOverlay.classList.add("active");}
+  }
+
+  function drawMinimap(){
+    const mw=minimapCanvas.width, mh=minimapCanvas.height, sx=mw/WORLD_WIDTH, sy=mh/WORLD_HEIGHT;
+    miniCtx.clearRect(0,0,mw,mh);
+    miniCtx.strokeStyle="rgba(116,178,255,.16)"; miniCtx.lineWidth=1;
+    miniCtx.strokeRect(1,1,mw-2,mh-2);
+    hazards.forEach(h=>{
+      miniCtx.beginPath(); miniCtx.arc(h.x*sx,h.y*sy,Math.max(3,h.r*sx),0,Math.PI*2);
+      miniCtx.fillStyle="rgba(255,82,82,.35)"; miniCtx.fill();
+    });
+    units.forEach(u=>{
+      if(!u.alive)return;
+      miniCtx.beginPath(); miniCtx.arc(u.x*sx,u.y*sy,u.isPlayer?3.8:2.8,0,Math.PI*2);
+      miniCtx.fillStyle=u.isPlayer?"#42f5be":"#ff7b7b"; miniCtx.fill();
+    });
+    miniCtx.strokeStyle="rgba(255,224,122,.7)";
+    miniCtx.strokeRect(camX*sx,camY*sy,width*sx,height*sy);
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,width,height);
+    ctx.save();
+    ctx.translate(-camX,-camY);
+
+    // 월드 외곽 경계 및 구역 그리드
+    ctx.fillStyle="rgba(14,32,62,.35)";
+    ctx.fillRect(0,0,WORLD_WIDTH,WORLD_HEIGHT);
+    ctx.strokeStyle="rgba(116,178,255,.09)";ctx.lineWidth=1;
+    for(let x=0;x<=WORLD_WIDTH;x+=60){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,WORLD_HEIGHT);ctx.stroke();}
+    for(let y=0;y<=WORLD_HEIGHT;y+=60){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(WORLD_WIDTH,y);ctx.stroke();}
+    ctx.strokeStyle="rgba(255,224,122,.22)";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(WORLD_WIDTH*.5,WORLD_HEIGHT*.5,190,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle="#46e5c2";ctx.lineWidth=4;
+    ctx.strokeRect(12,12,WORLD_WIDTH-24,WORLD_HEIGHT-24);
+
+    hazards.forEach(h=>{
+      ctx.save();ctx.beginPath();ctx.arc(h.x,h.y,h.r,0,Math.PI*2);ctx.fillStyle="rgba(255,62,62,.24)";ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#ff5252";ctx.stroke();ctx.fillStyle="#ffc2c2";ctx.font="bold 11px sans-serif";ctx.textAlign="center";ctx.fillText("0.25초마다 -3",h.x,h.y+4);ctx.restore();
+    });
+    units.forEach(u=>{if(!u.alive||u.trait.id!=="piggy"||u.piggyActiveTimer<=0)return;const radius=u.awakened?PIGGY_BASE_RADIUS*2:PIGGY_BASE_RADIUS;ctx.save();ctx.beginPath();ctx.arc(u.x,u.y,radius,0,Math.PI*2);ctx.fillStyle=u.awakened?"rgba(255,196,61,.16)":"rgba(255,138,184,.2)";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=u.awakened?"#ffd86b":"#ff8ab8";ctx.stroke();ctx.restore();});
+    lightBeams.forEach(beam=>{const owner=units.find(u=>u.id===beam.ownerId);if(!owner||!owner.alive)return;ctx.save();if(beam.isFan){ctx.beginPath();ctx.moveTo(owner.x,owner.y);ctx.arc(owner.x,owner.y,RAY_FAN_RADIUS,beam.angle-RAY_FAN_HALF_ANGLE,beam.angle+RAY_FAN_HALF_ANGLE);ctx.closePath();ctx.fillStyle="rgba(91,231,255,.24)";ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle="#7df6ff";ctx.stroke();}else{ctx.translate(owner.x,owner.y);ctx.rotate(beam.angle);ctx.fillStyle="rgba(91,231,255,.28)";ctx.fillRect(0,-RAY_STRAIGHT_HALF_WIDTH,RAY_STRAIGHT_LENGTH,RAY_STRAIGHT_HALF_WIDTH*2);ctx.lineWidth=2;ctx.strokeStyle="#7df6ff";ctx.strokeRect(0,-RAY_STRAIGHT_HALF_WIDTH,RAY_STRAIGHT_LENGTH,RAY_STRAIGHT_HALF_WIDTH*2);}ctx.restore();});
+    poisonClouds.forEach(c=>{ctx.save();ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fillStyle="rgba(116,232,92,.22)";ctx.fill();ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.strokeStyle="#8ff27e";ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d9ffd2";ctx.font="bold 11px sans-serif";ctx.textAlign="center";ctx.fillText(`독가루 ${c.dps}d/초 (${c.remain.toFixed(1)}s)`,c.x,c.y);ctx.restore();});
+    hpOrbs.forEach(orb=>{ctx.save();ctx.beginPath();ctx.arc(orb.x,orb.y,ORB_RADIUS,0,Math.PI*2);ctx.fillStyle=orb.awakenedTrap?"#b26bff":"#3cf0b8";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#081222";ctx.font="bold 9px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("10",orb.x,orb.y);ctx.restore();});
+    const me=units[0];if(me&&me.alive&&me.coneActive){ctx.save();ctx.beginPath();ctx.moveTo(me.x,me.y);ctx.arc(me.x,me.y,CONE_RADIUS,me.angle-CONE_HALF_ANGLE,me.angle+CONE_HALF_ANGLE);ctx.closePath();const grad=ctx.createRadialGradient(me.x,me.y,4,me.x,me.y,CONE_RADIUS);grad.addColorStop(0,me.specialStrikeTimer>0?"rgba(130,210,255,.85)":"rgba(255,255,190,.72)");grad.addColorStop(1,"rgba(96,245,255,.25)");ctx.fillStyle=grad;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=me.specialStrikeTimer>0?"#85c7ff":"rgba(255,246,165,.9)";ctx.stroke();ctx.restore();}
+    units.forEach(u=>{if(!u.alive)return;ctx.save();ctx.beginPath();ctx.arc(u.x,u.y,PLAYER_RADIUS,0,Math.PI*2);ctx.fillStyle=u.hitFlash>0?"#fff":u.trait.color;ctx.fill();ctx.lineWidth=u.awakened?4:(u.isPlayer?3.5:2.2);ctx.strokeStyle=u.awakened?"#ffd15c":(u.isPlayer?"#ffe47a":"#fff");ctx.stroke();
+      if(u.shieldHp>0){ctx.beginPath();ctx.arc(u.x,u.y,PLAYER_RADIUS+5,0,Math.PI*2);ctx.lineWidth=3;ctx.strokeStyle="#8edcff";ctx.stroke();}
+      const mark=currentMarkOf(u);ctx.font=mark.length>2?"bold 13px sans-serif":"20px sans-serif";ctx.fillStyle="#081224";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(mark,u.x,u.y+1);
+      const barW=50,barH=6,bx=u.x-barW/2,by=u.y-PLAYER_RADIUS-16;ctx.fillStyle="rgba(0,0,0,.65)";ctx.fillRect(bx,by,barW,barH);ctx.fillStyle=u.isPlayer?"#42f5be":"#ff6b6b";ctx.fillRect(bx,by,barW*(u.hp/MAX_HP),barH);
+      ctx.font="bold 11px sans-serif";ctx.fillStyle="#fff";const shieldText=u.shieldHp>0?` +🛡${Math.ceil(u.shieldHp)}`:"",statusSuffix=u.stunTimer>0?" [기절]":"";ctx.fillText(`${u.name}[${currentTierOf(u)}] (${Math.ceil(u.hp)}${shieldText})${statusSuffix}`,u.x,by-6);ctx.restore();});
+    floatTexts.forEach(ft=>{ctx.save();ctx.globalAlpha=Math.max(0,ft.life);ctx.font="bold 12px sans-serif";ctx.fillStyle=ft.color;ctx.textAlign="center";ctx.fillText(ft.text,ft.x,ft.y);ctx.restore();});
+    ctx.restore();
+    drawMinimap();
+  }
+  function loop(now){const dt=Math.min(.05,(now-lastTime)/1000);lastTime=now;if(running)step(dt);draw();if(running)rafId=requestAnimationFrame(loop);}
+  startBattleBtn.addEventListener("click",()=>{tryLockLandscape();showScreen(gameScreen);spawnBattle();});
+  backLobbyBtn.addEventListener("click",()=>{running=false;cancelAnimationFrame(rafId);showScreen(lobbyScreen);});
+  restartBtn.addEventListener("click",()=>{resultOverlay.classList.remove("active");showScreen(lobbyScreen);});
+  applyRoleView();
+})();
+</script>
+</body>
+</html>
