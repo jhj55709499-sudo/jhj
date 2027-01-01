@@ -597,7 +597,7 @@
 
   function buildInviteUrl() {
     const base = window.location.href.split("?")[0];
-    const code = (roomInput.value.trim() || roomCode || "954417");
+    const code = roomInput.value.trim() || roomCode || "954417";
     return `${base}?room=${encodeURIComponent(code)}`;
   }
 
@@ -903,7 +903,7 @@
     if (u.trait.id === "piggy") {
       u.piggySkillCount += 1;
       const isThirdMultiple = u.piggySkillCount % 3 === 0;
-      const radius = u.awakened ? PIGGY_BASE_RADIUS * 3 : PIGGY_BASE_RADIUS;
+      const radius = u.awakened ? PIGGY_BASE_RADIUS * 2 : PIGGY_BASE_RADIUS;
       if (isThirdMultiple) {
         u.piggyActiveTimer = 0;
         u.piggyAbortTimer = 0.1;
@@ -1026,4 +1026,476 @@
   });
   function releaseJoy(e) {
     if (e.pointerId !== joyActiveId) return;
-    
+    e.stopPropagation();
+    resetJoystick();
+  }
+  joystickZone.addEventListener("pointerup", releaseJoy);
+  joystickZone.addEventListener("pointercancel", releaseJoy);
+
+  skillBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const me = units[0];
+    if (!running || !me || !me.alive || me.chrysalisTimer > 0 || me.stunTimer > 0 || skillRemain > 0) return;
+    skillRemain = SKILL_COOLDOWN;
+    triggerTraitSkill(me);
+  });
+
+  function isInsideCone(attacker, target) {
+    const dx = target.x - attacker.x;
+    const dy = target.y - attacker.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > CONE_RADIUS + PLAYER_RADIUS) return false;
+    const dir = Math.atan2(dy, dx);
+    const diff = Math.abs(normalizeAngle(dir - attacker.angle));
+    return diff <= CONE_HALF_ANGLE;
+  }
+
+  function step(dt) {
+    const me = units[0];
+    if (skillRemain > 0) {
+      skillRemain = Math.max(0, skillRemain - dt);
+    }
+    if (me) {
+      if (me.chrysalisTimer > 0) {
+        skillBtn.classList.add("cooling");
+        skillBtn.innerHTML = `번데기 중<br />${me.chrysalisTimer.toFixed(1)}초`;
+      } else if (me.stunTimer > 0) {
+        skillBtn.classList.add("cooling");
+        skillBtn.innerHTML = `기절 중<br />${me.stunTimer.toFixed(1)}초`;
+      } else if (skillRemain > 0) {
+        skillBtn.classList.add("cooling");
+        skillBtn.innerHTML = `쿨타임<br />${skillRemain.toFixed(1)}초`;
+      } else {
+        skillBtn.classList.remove("cooling");
+        const label =
+          me.trait.id === "caterpillar" && me.awakened
+            ? "나방 독가루"
+            : me.trait.id === "ray" && me.awakened
+            ? "부채꼴 광선"
+            : me.trait.name;
+        skillBtn.innerHTML = `${label}<br /><span style="font-size:10px;color:#ffe07a;">스킬 (10초)</span>`;
+      }
+    }
+
+    units.forEach((u) => {
+      u.slowed = false;
+      if (u.stunTimer > 0) u.stunTimer = Math.max(0, u.stunTimer - dt);
+      if (u.piggyAbortTimer > 0) {
+        u.piggyAbortTimer = Math.max(0, u.piggyAbortTimer - dt);
+        if (u.piggyAbortTimer === 0) u.piggyActiveTimer = 0;
+      }
+      if (u.piggyActiveTimer > 0) u.piggyActiveTimer = Math.max(0, u.piggyActiveTimer - dt);
+      if (u.specialStrikeTimer > 0) u.specialStrikeTimer = Math.max(0, u.specialStrikeTimer - dt);
+      if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
+
+      if (u.alive && u.chrysalisTimer > 0) {
+        const prev = u.chrysalisTimer;
+        u.chrysalisTimer = Math.max(0, u.chrysalisTimer - dt);
+        const elapsed = prev - u.chrysalisTimer;
+        const targetDrain = Math.min(30, ((5.0 - u.chrysalisTimer) / 5.0) * 30);
+        const deltaDrain = targetDrain - u.chrysalisDamageTaken;
+        if (deltaDrain > 0) {
+          u.chrysalisDamageTaken += deltaDrain;
+          u.hp = Math.max(0, u.hp - deltaDrain);
+          if (u.hp <= 0) {
+            u.hp = 0;
+            u.alive = false;
+          }
+        }
+        if (elapsed > 0 && u.chrysalisTimer <= 0 && u.alive) {
+          u.awakened = true;
+          addFloatText(u.x, u.y - 42, "나방 진화 완료! (S티어)", "#ffd86b");
+        }
+      }
+    });
+
+    units.forEach((src) => {
+      if (!src.alive || src.trait.id !== "piggy") return;
+      if (src.piggyActiveTimer > 0) {
+        const radius = src.awakened ? PIGGY_BASE_RADIUS * 2 : PIGGY_BASE_RADIUS;
+        units.forEach((other) => {
+          if (!other.alive || other.id === src.id) return;
+          if (Math.hypot(other.x - src.x, other.y - src.y) <= radius + PLAYER_RADIUS) {
+            other.slowed = true;
+          }
+        });
+      }
+    });
+
+    if (me && me.alive && me.chrysalisTimer <= 0 && me.stunTimer <= 0) {
+      const mag = Math.hypot(joyVec.x, joyVec.y);
+      let speed = BASE_SPEED;
+      if (me.slowed) speed *= 0.55;
+      if (mag > 0.08) {
+        me.angle = Math.atan2(joyVec.y, joyVec.x);
+        me.x += joyVec.x * speed * dt;
+        me.y += joyVec.y * speed * dt;
+        me.coneActive = true;
+      } else {
+        me.coneActive = false;
+      }
+      me.x = Math.max(PLAYER_RADIUS + 8, Math.min(width - PLAYER_RADIUS - 8, me.x));
+      me.y = Math.max(PLAYER_RADIUS + 58, Math.min(height - PLAYER_RADIUS - 18, me.y));
+    } else if (me) {
+      me.coneActive = false;
+    }
+
+    units.forEach((u) => {
+      if (!u.alive || u.isPlayer) return;
+      u.aiSkillTimer -= dt;
+      if (u.aiSkillTimer <= 0 && u.chrysalisTimer <= 0 && u.stunTimer <= 0) {
+        u.aiSkillTimer = SKILL_COOLDOWN;
+        triggerTraitSkill(u);
+      }
+      if (u.chrysalisTimer > 0 || u.stunTimer > 0) return;
+      u.aiDirTimer -= dt;
+      if (u.aiDirTimer <= 0) {
+        u.aiDirTimer = 1.0 + Math.random() * 1.4;
+        const a = Math.random() * Math.PI * 2;
+        u.vx = Math.cos(a);
+        u.vy = Math.sin(a);
+      }
+      let bSpeed = BOT_BASE_SPEED;
+      if (u.slowed) bSpeed *= 0.55;
+      u.x += u.vx * bSpeed * dt;
+      u.y += u.vy * bSpeed * dt;
+      if (u.x < PLAYER_RADIUS + 14 || u.x > width - PLAYER_RADIUS - 14) u.vx *= -1;
+      if (u.y < PLAYER_RADIUS + 64 || u.y > height - PLAYER_RADIUS - 24) u.vy *= -1;
+      u.x = Math.max(PLAYER_RADIUS + 14, Math.min(width - PLAYER_RADIUS - 14, u.x));
+      u.y = Math.max(PLAYER_RADIUS + 64, Math.min(height - PLAYER_RADIUS - 24, u.y));
+      u.angle = Math.atan2(u.vy, u.vx);
+    });
+
+    for (let i = lightBeams.length - 1; i >= 0; i--) {
+      const beam = lightBeams[i];
+      beam.remain -= dt;
+      beam.tickAccum += dt;
+      const owner = units.find((u) => u.id === beam.ownerId);
+      while (beam.tickAccum >= RAY_TICK) {
+        beam.tickAccum -= RAY_TICK;
+        if (owner && owner.alive) {
+          units.forEach((u) => {
+            if (!u.alive || u.id === beam.ownerId) return;
+            if (isTargetHitByBeam(beam, owner, u)) {
+              applyDamage(u, RAY_DAMAGE, owner);
+              addFloatText(u.x, u.y - 22, `-${RAY_DAMAGE} 광선`, "#7df6ff");
+            }
+          });
+        }
+      }
+      if (beam.remain <= 0 || !owner || !owner.alive) {
+        lightBeams.splice(i, 1);
+      }
+    }
+
+    for (let i = poisonClouds.length - 1; i >= 0; i--) {
+      const c = poisonClouds[i];
+      c.remain -= dt;
+      c.tickAccum += dt;
+      const owner = units.find((u) => u.id === c.ownerId);
+      while (c.tickAccum >= 1.0) {
+        c.tickAccum -= 1.0;
+        units.forEach((u) => {
+          if (!u.alive || u.id === c.ownerId) return;
+          if (Math.hypot(u.x - c.x, u.y - c.y) <= c.r + PLAYER_RADIUS) {
+            applyDamage(u, c.dps, owner);
+            addFloatText(u.x, u.y - 24, `-${c.dps} 독`, "#8ff27e");
+          }
+        });
+      }
+      if (c.remain <= 0) poisonClouds.splice(i, 1);
+    }
+
+    for (let i = hpOrbs.length - 1; i >= 0; i--) {
+      const orb = hpOrbs[i];
+      orb.age += dt;
+      if (orb.age < 0.35) continue;
+      let picked = false;
+      for (const u of units) {
+        if (!u.alive) continue;
+        if (Math.hypot(u.x - orb.x, u.y - orb.y) <= PLAYER_RADIUS + ORB_RADIUS) {
+          const owner = units.find((x) => x.id === orb.ownerId);
+          if (orb.awakenedTrap) {
+            if (u.id === orb.ownerId) {
+              u.hp = Math.min(MAX_HP, u.hp + 10);
+              addFloatText(u.x, u.y - 28, "+10 HP 회복", "#6df2cb");
+            } else {
+              applyDamage(u, 20, owner);
+              addFloatText(u.x, u.y - 28, "-20 HP 함정!", "#ff6b6b");
+            }
+          } else {
+            u.hp = Math.min(MAX_HP, u.hp + 10);
+            addFloatText(u.x, u.y - 28, "+10 HP", "#6df2cb");
+          }
+          picked = true;
+          break;
+        }
+      }
+      if (picked) hpOrbs.splice(i, 1);
+    }
+
+    units.forEach((u) => {
+      if (!u.alive) return;
+      const distRed = Math.hypot(u.x - hazard.x, u.y - hazard.y);
+      if (distRed <= hazard.r + PLAYER_RADIUS) {
+        u.redTimer += dt;
+        while (u.redTimer >= DOT_INTERVAL) {
+          u.redTimer -= DOT_INTERVAL;
+          applyDamage(u, DOT_DAMAGE, null);
+        }
+      } else {
+        u.redTimer = 0;
+      }
+
+      if (!u.isPlayer && me && me.alive && me.coneActive && isInsideCone(me, u)) {
+        u.coneTimer += dt;
+        while (u.coneTimer >= DOT_INTERVAL) {
+          u.coneTimer -= DOT_INTERVAL;
+          applyDamage(u, DOT_DAMAGE, me);
+          if (me.trait.id === "factor" && me.specialStrikeTimer > 0) {
+            me.specialStrikeTimer = 0;
+            dropFactorHp(me, u);
+          }
+        }
+      } else {
+        u.coneTimer = 0;
+      }
+    });
+
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      floatTexts[i].y -= 28 * dt;
+      floatTexts[i].life -= dt;
+      if (floatTexts[i].life <= 0) floatTexts.splice(i, 1);
+    }
+
+    const aliveUnits = units.filter((u) => u.alive);
+    if (me) {
+      const awkLabel = me.awakened ? " · 각성 S" : ` · ${currentTierOf(me)}티어`;
+      hudStatus.textContent = `생존 ${aliveUnits.length}명 · HP ${Math.ceil(me.hp)}${awkLabel}`;
+    }
+
+    if (!me.alive || aliveUnits.length <= 1) {
+      running = false;
+      if (!me.alive) {
+        resultTitle.textContent = "탈락했습니다";
+        resultSub.textContent = "HP가 0이 되어 전장에서 제외되었습니다.";
+      } else {
+        const w = aliveUnits[0];
+        resultTitle.textContent = `우승: ${w.name}`;
+        resultSub.textContent = `${currentMarkOf(w)} ${w.trait.name} (${currentTierOf(w)}티어) 최후 생존!`;
+      }
+      resultOverlay.classList.add("active");
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+
+    ctx.strokeStyle = "rgba(116, 178, 255, 0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < width; x += 44) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < height; y += 44) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(hazard.x, hazard.y, hazard.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 62, 62, 0.24)";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#ff5252";
+    ctx.stroke();
+    ctx.fillStyle = "#ffc2c2";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("0.25초마다 -3", hazard.x, hazard.y + 4);
+    ctx.restore();
+
+    units.forEach((u) => {
+      if (!u.alive || u.trait.id !== "piggy") return;
+      if (u.piggyActiveTimer > 0) {
+        const radius = u.awakened ? PIGGY_BASE_RADIUS * 2 : PIGGY_BASE_RADIUS;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(u.x, u.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = u.awakened ? "rgba(255, 196, 61, 0.16)" : "rgba(255, 138, 184, 0.2)";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = u.awakened ? "#ffd86b" : "#ff8ab8";
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+
+    lightBeams.forEach((beam) => {
+      const owner = units.find((u) => u.id === beam.ownerId);
+      if (!owner || !owner.alive) return;
+      ctx.save();
+      if (beam.isFan) {
+        ctx.beginPath();
+        ctx.moveTo(owner.x, owner.y);
+        ctx.arc(
+          owner.x,
+          owner.y,
+          RAY_FAN_RADIUS,
+          beam.angle - RAY_FAN_HALF_ANGLE,
+          beam.angle + RAY_FAN_HALF_ANGLE
+        );
+        ctx.closePath();
+        ctx.fillStyle = "rgba(91, 231, 255, 0.24)";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#7df6ff";
+        ctx.stroke();
+      } else {
+        ctx.translate(owner.x, owner.y);
+        ctx.rotate(beam.angle);
+        ctx.fillStyle = "rgba(91, 231, 255, 0.28)";
+        ctx.fillRect(0, -RAY_STRAIGHT_HALF_WIDTH, RAY_STRAIGHT_LENGTH, RAY_STRAIGHT_HALF_WIDTH * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#7df6ff";
+        ctx.strokeRect(0, -RAY_STRAIGHT_HALF_WIDTH, RAY_STRAIGHT_LENGTH, RAY_STRAIGHT_HALF_WIDTH * 2);
+      }
+      ctx.restore();
+    });
+
+    poisonClouds.forEach((c) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(116, 232, 92, 0.22)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = "#8ff27e";
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#d9ffd2";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`독가루 ${c.dps}d/초 (${c.remain.toFixed(1)}s)`, c.x, c.y);
+      ctx.restore();
+    });
+
+    hpOrbs.forEach((orb) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, ORB_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = orb.awakenedTrap ? "#b26bff" : "#3cf0b8";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+      ctx.fillStyle = "#081222";
+      ctx.font = "bold 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("10", orb.x, orb.y);
+      ctx.restore();
+    });
+
+    const me = units[0];
+    if (me && me.alive && me.coneActive) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(me.x, me.y);
+      ctx.arc(me.x, me.y, CONE_RADIUS, me.angle - CONE_HALF_ANGLE, me.angle + CONE_HALF_ANGLE);
+      ctx.closePath();
+      const grad = ctx.createRadialGradient(me.x, me.y, 4, me.x, me.y, CONE_RADIUS);
+      grad.addColorStop(0, me.specialStrikeTimer > 0 ? "rgba(130, 210, 255, 0.85)" : "rgba(255, 255, 190, 0.72)");
+      grad.addColorStop(1, "rgba(96, 245, 255, 0.25)");
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = me.specialStrikeTimer > 0 ? "#85c7ff" : "rgba(255, 246, 165, 0.9)";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    units.forEach((u) => {
+      if (!u.alive) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(u.x, u.y, PLAYER_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = u.hitFlash > 0 ? "#ffffff" : u.trait.color;
+      ctx.fill();
+      ctx.lineWidth = u.awakened ? 4 : (u.isPlayer ? 3.5 : 2.2);
+      ctx.strokeStyle = u.awakened ? "#ffd15c" : (u.isPlayer ? "#ffe47a" : "#ffffff");
+      ctx.stroke();
+
+      const mark = currentMarkOf(u);
+      ctx.font = mark.length > 2 ? "bold 13px sans-serif" : "20px sans-serif";
+      ctx.fillStyle = "#081224";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(mark, u.x, u.y + 1);
+
+      const barW = 50;
+      const barH = 6;
+      const bx = u.x - barW / 2;
+      const by = u.y - PLAYER_RADIUS - 16;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.fillStyle = u.isPlayer ? "#42f5be" : "#ff6b6b";
+      ctx.fillRect(bx, by, barW * (u.hp / MAX_HP), barH);
+
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillStyle = "#ffffff";
+      const statusSuffix = u.stunTimer > 0 ? " [기절]" : "";
+      ctx.fillText(`${u.name}[${currentTierOf(u)}] (${Math.ceil(u.hp)})${statusSuffix}`, u.x, by - 6);
+      ctx.restore();
+    });
+
+    floatTexts.forEach((ft) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life);
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillStyle = ft.color;
+      ctx.textAlign = "center";
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (running) {
+      step(dt);
+    }
+    draw();
+    if (running) {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  startBattleBtn.addEventListener("click", () => {
+    showScreen(gameScreen);
+    spawnBattle();
+  });
+
+  backLobbyBtn.addEventListener("click", () => {
+    running = false;
+    cancelAnimationFrame(rafId);
+    showScreen(lobbyScreen);
+  });
+
+  restartBtn.addEventListener("click", () => {
+    resultOverlay.classList.remove("active");
+    showScreen(lobbyScreen);
+  });
+
+  applyRoleView();
+})();
+</script>
+</body>
+</html>
