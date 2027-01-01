@@ -408,17 +408,18 @@
     <label for="nameInput">이름</label>
     <input id="nameInput" type="text" placeholder="닉네임을 입력하세요" maxlength="12" />
 
-    <button id="enterBtn" class="btn btn-primary">입장하기 →</button>
+    <button id="enterBtn" type="button" class="btn btn-primary">입장하기 →</button>
 
     <div id="hostShareBox" class="host-box">
       <div style="font-size:12px;font-weight:900;color:#ffd86b;margin-bottom:8px;">
         방장 전용 초대 링크 공유
       </div>
       <div class="row">
-        <button id="copyLinkBtn" class="btn btn-gold btn-sm">초대 링크 복사</button>
-        <button id="previewGuestBtn" class="btn btn-ghost btn-sm">참가자 화면 보기</button>
+        <button id="copyLinkBtn" type="button" class="btn btn-gold btn-sm">초대 링크 복사</button>
+        <button id="previewGuestBtn" type="button" class="btn btn-ghost btn-sm">참가자 화면 보기</button>
       </div>
-      <div id="copyStatus" class="copy-msg"></div>
+      <!-- 초대 링크 복사 결과 표시 영역 -->
+      <div id="copyStatus" class="copy-msg">&nbsp;</div>
     </div>
   </div>
 </section>
@@ -434,9 +435,9 @@
       <div id="myTraitCircle" class="trait-circle">🐷</div>
       <div style="flex:1;min-width:0;">
         <div id="myTraitName" style="font-size:15px;font-weight:900;">꿀꿀이</div>
-        <div class="muted" id="myTraitDesc"></div>
+        <div class="muted" id="myTraitDesc">특성 설명이 표시됩니다.</div>
       </div>
-      <button id="rerollBtn" class="btn btn-gold btn-sm" disabled>리롤 (1)</button>
+      <button id="rerollBtn" type="button" class="btn btn-gold btn-sm" disabled>리롤 (1)</button>
     </div>
 
     <div class="quiz-box">
@@ -444,40 +445,46 @@
         문제를 맞히면 특성 리롤 +1회
       </div>
       <div id="quizQuestion" class="quiz-q">7 × 8 = ?</div>
-      <div id="quizOptions" class="quiz-opts"></div>
-      <div id="quizFeedback" class="copy-msg" style="margin-top:6px;"></div>
+      <!-- 퀴즈 선택지 버튼이 동적으로 렌더링되는 영역 -->
+      <div id="quizOptions" class="quiz-opts">선택지 로딩 중</div>
+      <!-- 퀴즈 정답 여부 피드백 영역 -->
+      <div id="quizFeedback" class="copy-msg" style="margin-top:6px;">&nbsp;</div>
     </div>
 
     <div style="font-size:12px;font-weight:800;color:#b7c9e6;">참가자 현황</div>
-    <div id="rosterList" class="roster"></div>
+    <!-- 참가자 목록 칩 렌더링 영역 -->
+    <div id="rosterList" class="roster">참가자 로딩 중</div>
 
     <div id="lobbyHostLinkWrap" class="row" style="margin-bottom:8px;">
-      <button id="lobbyCopyLinkBtn" class="btn btn-ghost btn-sm">방장 초대 링크 복사</button>
+      <button id="lobbyCopyLinkBtn" type="button" class="btn btn-ghost btn-sm">방장 초대 링크 복사</button>
     </div>
 
-    <button id="startBattleBtn" class="btn btn-primary">배틀 시작 →</button>
+    <button id="startBattleBtn" type="button" class="btn btn-primary">배틀 시작 →</button>
   </div>
 </section>
 
 <section id="gameScreen" class="screen">
   <div id="hudTop">
     <div class="hud-pill" id="hudStatus">생존 4명 · 내 HP 100</div>
-    <button id="backLobbyBtn" class="btn btn-ghost btn-sm">대기실</button>
+    <button id="backLobbyBtn" type="button" class="btn btn-ghost btn-sm">대기실</button>
   </div>
-  <canvas id="arena"></canvas>
+  <!-- 실시간 배틀로얄 전장 캔버스 -->
+  <canvas id="arena" aria-label="배틀로얄 전장">전장 캔버스</canvas>
   <div id="controlsLayer">
     <div id="joystickZone">
-      <div id="joystickKnob"></div>
+      <!-- 가상 조이스틱 핸들 -->
+      <div id="joystickKnob">이동</div>
     </div>
-    <button id="skillBtn">스킬 사용</button>
+    <button id="skillBtn" type="button">스킬 사용</button>
   </div>
 </section>
 
 <div id="resultOverlay" class="result-overlay">
   <div class="result-card">
     <h2 id="resultTitle">경기 종료</h2>
-    <p id="resultSub" class="muted" style="font-size:14px;margin-bottom:14px;"></p>
-    <button id="restartBtn" class="btn btn-primary">대기실로 돌아가기</button>
+    <!-- 경기 결과 상세 문구 표시 영역 -->
+    <p id="resultSub" class="muted" style="font-size:14px;margin-bottom:14px;">결과 집계 중</p>
+    <button id="restartBtn" type="button" class="btn btn-primary">대기실로 돌아가기</button>
   </div>
 </div>
 
@@ -639,7 +646,7 @@
   previewGuestBtn.addEventListener("click", () => {
     roomCode = roomInput.value.trim() || "954417";
     isHost = false;
-    copyStatus.textContent = "";
+    copyStatus.innerHTML = "&nbsp;";
     applyRoleView();
   });
 
@@ -687,6 +694,7 @@
     quizOptions.innerHTML = "";
     choices.forEach((num) => {
       const bEl = document.createElement("button");
+      bEl.type = "button";
       bEl.className = "btn btn-ghost btn-sm";
       bEl.textContent = String(num);
       bEl.addEventListener("click", () => {
