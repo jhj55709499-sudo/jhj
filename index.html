@@ -198,7 +198,6 @@
   lobbyCopyLinkBtn.addEventListener("click",()=>copyInviteLink(quizFeedback));
   previewGuestBtn.addEventListener("click",()=>{ roomCode=roomInput.value.trim()||"954417"; isHost=false; copyStatus.innerHTML="&nbsp;"; applyRoleView(); });
   enterBtn.addEventListener("click",()=>{
-    // 방장 입장은 비밀번호 확인 후 진행 (단독 HTML의 간단한 화면 잠금이며 서버 보안은 아님)
     if(isHost){
       const hostPassword=window.prompt("방장 비밀번호를 입력하세요.");
       if(hostPassword===null) return;
@@ -242,7 +241,6 @@
   const WALL_SIZE=78;
   function buildWalls(){
     walls=[];
-    // 넓은 전장에 시야와 이동 경로를 만드는 장애물 배치
     const blocks=[
       [worldWidth*.25,worldHeight*.24,2,1],[worldWidth*.48,worldHeight*.18,1,2],[worldWidth*.70,worldHeight*.28,2,1],
       [worldWidth*.18,worldHeight*.48,1,2],[worldWidth*.39,worldHeight*.43,2,1],[worldWidth*.62,worldHeight*.48,1,2],[worldWidth*.82,worldHeight*.52,1,1],
@@ -480,18 +478,21 @@
     else{domainBtn.classList.remove("ready");domainBtn.disabled=true;}
     for(let i=magicProjectiles.length-1;i>=0;i--){
       const p=magicProjectiles[i],owner=units.find(u=>u.id===p.ownerId);p.age+=dt;p.life-=dt;p.x+=Math.cos(p.angle)*p.speed*dt;p.y+=Math.sin(p.angle)*p.speed*dt;
-      let removed=false;
-      for(const target of units){if(!target.alive||target.id===p.ownerId||p.hitIds.includes(target.id))continue;if(Math.hypot(target.x-p.x,target.y-p.y)<=PLAYER_RADIUS+ (p.kind==="avada"?17:10)){
-        if(p.kind==="avada"){
-          avadaChannels.push({ownerId:p.ownerId,targetId:target.id,remain:3,age:0,damage:p.damage});
-          if(owner&&owner.alive)owner.invulnTimer=Math.max(owner.invulnTimer,3);
-          addFloatText(target.x,target.y-32,"지이이잉… 아바다 충전 중!","#b9f7ff");
-        }else if(p.kind==="crucio"){
-          applyDamage(target,25,owner);if(owner&&owner.alive){owner.hp=Math.max(0,owner.hp-10);if(owner.hp<=0)owner.alive=false;addFloatText(owner.x,owner.y-34,"반동 HP -10","#ff9aab");owner.crucioHits++;if(!owner.awakened&&owner.crucioHits>=3){owner.awakened=true;owner.awakenedSpellReady=true;addFloatText(owner.x,owner.y-58,"볼드모트 각성! 아바다 케다브라 준비","#b9f7ff");}}
-          addFloatText(target.x,target.y-28,"크루시오 -25","#d4b5ff");
-        }else{applyDamage(target,p.damage,owner);addFloatText(target.x,target.y-24,`-${p.damage} 마법탄`,"#c7a5ff");}
-        p.hitIds.push(target.id);removed=true;break;
-      }}
+      const projRadius=p.kind==="avada"?17:(p.kind==="crucio"?10:7);
+      let removed=walls.some(w=>circleHitsWall(p.x,p.y,projRadius,w));
+      if(!removed){
+        for(const target of units){if(!target.alive||target.id===p.ownerId||p.hitIds.includes(target.id))continue;if(Math.hypot(target.x-p.x,target.y-p.y)<=PLAYER_RADIUS+ (p.kind==="avada"?17:10)){
+          if(p.kind==="avada"){
+            avadaChannels.push({ownerId:p.ownerId,targetId:target.id,remain:3,age:0,damage:p.damage});
+            if(owner&&owner.alive)owner.invulnTimer=Math.max(owner.invulnTimer,3);
+            addFloatText(target.x,target.y-32,"지이이잉… 아바다 충전 중!","#b9f7ff");
+          }else if(p.kind==="crucio"){
+            applyDamage(target,25,owner);if(owner&&owner.alive){owner.hp=Math.max(0,owner.hp-10);if(owner.hp<=0)owner.alive=false;addFloatText(owner.x,owner.y-34,"반동 HP -10","#ff9aab");owner.crucioHits++;if(!owner.awakened&&owner.crucioHits>=3){owner.awakened=true;owner.awakenedSpellReady=true;addFloatText(owner.x,owner.y-58,"볼드모트 각성! 아바다 케다브라 준비","#b9f7ff");}}
+            addFloatText(target.x,target.y-28,"크루시오 -25","#d4b5ff");
+          }else{applyDamage(target,p.damage,owner);addFloatText(target.x,target.y-24,`-${p.damage} 마법탄`,"#c7a5ff");}
+          p.hitIds.push(target.id);removed=true;break;
+        }}
+      }
       if(p.life<=0||p.x<0||p.y<0||p.x>worldWidth||p.y>worldHeight||removed)magicProjectiles.splice(i,1);
     }
     for(let i=avadaChannels.length-1;i>=0;i--){
