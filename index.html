@@ -30,18 +30,13 @@
   .security-box { margin-top:10px; padding:10px; border-radius:12px; border:1px solid rgba(110,173,255,.4); background:rgba(35,70,120,.2); }
   .security-code { font-size:28px; letter-spacing:7px; font-weight:900; color:#ffe07a; text-align:center; padding:8px; }
   .qr-image { display:block; width:150px; height:150px; margin:10px auto; background:#fff; border-radius:8px; padding:5px; }
-  .roster-chip { flex-wrap:wrap; }
-  .kick-btn { border:0; border-radius:7px; padding:4px 6px; background:#8b2635; color:white; font-size:10px; font-weight:800; }
   .copy-msg { font-size:12px; color:#6df2cb; font-weight:700; margin-top:6px; min-height:16px; word-break:break-all; }
   .quiz-box { background:rgba(8,18,36,.9); border:1px solid rgba(114,179,255,.35); border-radius:14px; padding:12px; margin-bottom:10px; }
   .quiz-q { font-size:17px; font-weight:900; margin-bottom:9px; color:#fff6cf; }
   .quiz-opts { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
   .trait-preview { display:flex; align-items:center; gap:11px; padding:11px; border-radius:14px; background:rgba(22,42,76,.72); border:1px solid rgba(90,224,210,.35); margin-bottom:10px; }
   .trait-circle { width:50px; height:50px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:900; flex-shrink:0; border:3px solid #fff; box-shadow:0 0 14px rgba(255,255,255,.25); }
-  .tier-badge { display:inline-block; padding:2px 6px; border-radius:6px; font-size:11px; font-weight:900; margin-left:5px; background:#274472; color:#ffe07a; vertical-align:middle; }
-  .tier-badge.tier-s { background:linear-gradient(90deg,#ffd15c,#ff7a1f); color:#1e0f00; }
   .roster { display:flex; flex-wrap:wrap; gap:7px; margin:8px 0 10px; }
-  .roster-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; background:rgba(255,255,255,.08); font-size:12px; font-weight:700; }
   .chip-dot { width:20px; height:20px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:11px; border:1.5px solid #fff; }
   #gameScreen { padding:0; justify-content:stretch; overflow:hidden; touch-action:none; }
   #hudTop { position:fixed; top:10px; left:10px; right:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; z-index:10; pointer-events:none; }
@@ -211,7 +206,9 @@
 
   function updateTraitUI() {
     const t=TRAITS[myTraitIndex]; myTraitCircle.textContent=t.mark; myTraitCircle.style.fontSize=t.mark.length>2?"14px":"22px"; myTraitCircle.style.background=t.color;
-    myTraitName.innerHTML=`${t.name}<span class="tier-badge ${t.awakenedTier==="S"?"tier-s":""}">${t.tier}티어 → 각성 ${t.awakenedTier}</span>`;
+    const isS=t.awakenedTier==="S";
+    const badgeStyle=isS?"display:inline-block;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:900;margin-left:5px;vertical-align:middle;background:linear-gradient(90deg,#ffd15c,#ff7a1f);color:#1e0f00;":"display:inline-block;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:900;margin-left:5px;vertical-align:middle;background:#274472;color:#ffe07a;";
+    myTraitName.innerHTML=`${t.name}<span style="${badgeStyle}">${t.tier}티어 → 각성 ${t.awakenedTier}</span>`;
     myTraitDesc.textContent=t.desc; rerollBtn.textContent=`리롤 (${rerollCount})`; rerollBtn.disabled=rerollCount<=0;
   }
   rerollBtn.addEventListener("click",()=>{ if(rerollCount<=0)return; rerollCount--; myTraitIndex=(myTraitIndex+1)%TRAITS.length; updateTraitUI(); renderRoster(); });
@@ -233,7 +230,7 @@
     rosterList.innerHTML=""; const meTrait=TRAITS[myTraitIndex];
     const note=document.createElement("div");note.className="muted";note.style.width="100%";note.textContent="데모 참가자 목록입니다. 실제 온라인 참가자 관리에는 서버가 필요합니다.";rosterList.appendChild(note);
     const all=[{name:`${myName} (나)`,trait:meTrait,isMe:true}].concat(botNames.map((n,i)=>({name:n,trait:TRAITS[(myTraitIndex+i+1)%TRAITS.length],isMe:false,botIndex:i})));
-    all.forEach(p=>{const chip=document.createElement("span");chip.className="roster-chip";const label=document.createElement("span");label.innerHTML=`<span class="chip-dot" style="background:${p.trait.color}">${p.trait.mark}</span> ${p.name} (${p.trait.tier})`;chip.appendChild(label);if(isHost&&!p.isMe){const kick=document.createElement("button");kick.className="kick-btn";kick.type="button";kick.textContent="추방";kick.addEventListener("click",()=>{if(!confirm(`${p.name} 봇을 목록과 다음 경기에서 제외할까요?`))return;const idx=botNames.indexOf(p.name);if(idx>=0)botNames.splice(idx,1);renderRoster();});chip.appendChild(kick);}rosterList.appendChild(chip);});
+    all.forEach(p=>{const chip=document.createElement("span");chip.style.cssText="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.08);font-size:12px;font-weight:700;";const label=document.createElement("span");label.innerHTML=`<span class="chip-dot" style="background:${p.trait.color}">${p.trait.mark}</span> ${p.name} (${p.trait.tier})`;chip.appendChild(label);if(isHost&&!p.isMe){const kick=document.createElement("button");kick.style.cssText="border:0;border-radius:7px;padding:4px 6px;background:#8b2635;color:white;font-size:10px;font-weight:800;";kick.type="button";kick.textContent="추방";kick.addEventListener("click",()=>{if(!confirm(`${p.name} 봇을 목록과 다음 경기에서 제외할까요?`))return;const idx=botNames.indexOf(p.name);if(idx>=0)botNames.splice(idx,1);renderRoster();});chip.appendChild(kick);}rosterList.appendChild(chip);});
   }
 
   const canvas=document.getElementById("arena"), ctx=canvas.getContext("2d"), joystickZone=document.getElementById("joystickZone"), joystickKnob=document.getElementById("joystickKnob"), attackKnob=document.getElementById("attackKnob"), skillKnob=document.getElementById("skillKnob"), skillLabel=document.getElementById("skillLabel");
