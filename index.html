@@ -137,7 +137,7 @@
     { id:"caterpillar", name:"호랑나비 애벌레", mark:"🐛", awakenedMark:"🦋", tier:"D", awakenedTier:"S", color:"#6ad95b", desc:"5초 지속 독가루(초당 5d) · 1~3회 사용 중 번데기(5초 정지·HP -30) 생존 시 나방(S): 범위 확대·초당 10d" },
     { id:"iron_panty", name:"아이언 팬티", mark:"🩲", tier:"C", awakenedTier:"S", color:"#c0c8d4", desc:"스킬: 보호막 +25(10초 쿨타임, 중첩 가능·시간 만료 없음) · HP+보호막 150 달성 시 각성(S): 현재 보호막의 1/5만큼 평타 추가 데미지" },
     { id:"yggdrasil", name:"위그드라실", mark:"🌳", tier:"A", awakenedTier:"S", color:"#6ee7a8", desc:"평타 동일 · 스킬: 3.5초 무적(10초 쿨타임) · 최후의 2인까지 생존 시 각성(S): 3.5초 시간 정지 + 무적 + 공격력 2배(9초 쿨타임)" },
-    { id:"voldemort", name:"볼드모트", mark:"🪄", tier:"A", awakenedTier:"S", color:"#a98aff", desc:"평타: 원거리 마법탄(기본 공격과 동일 데미지) · 크루시오: 명중 시 25 데미지와 사용자 HP -10(10초 쿨타임) · 크루시오 3회 명중 시 각성: 아바다 케다브라 1회(99 데미지, 보호막 무시, 명중 시 사용자 HP -10), 사용 후 각성 해제" },
+    { id:"voldemort", name:"볼드모트", mark:"🪄", tier:"A", awakenedTier:"S", color:"#a98aff", desc:"평타 동일 · 크루시오: 명중 시 25 데미지와 사용자 HP -10(10초 쿨타임) · 크루시오 3회 명중 시 각성: 아바다 케다브라 1회(99 데미지, 보호막 무시, 명중 시 사용자 HP -10), 사용 후 각성 해제" },
     { id:"thunderlord", name:"천둥군주", mark:"🌩️", tier:"A", awakenedTier:"S", color:"#ffe16a", desc:"평타: 기본 근거리 공격 · 스킬: 파란색 천둥 광선(0.2초마다 2데미지, 10초 쿨타임) · HP 10 이하 시 자동 각성 및 HP +60 · 각성 스킬: 하늘로 올라 2초간 지점 지정(상대에게 표시되지 않음), 지정 종료 즉시 55 데미지 번개, 충돌 지점은 0.5초마다 2데미지 지대" }
   ];
 
@@ -457,8 +457,7 @@
       const mag=Math.hypot(joyVec.x,joyVec.y);let speed=BASE_SPEED*(me.speedMultiplier||1);if(me.slowed)speed*=.55;
       if(mag>.08){me.angle=Math.atan2(joyVec.y,joyVec.x);moveWithWalls(me,joyVec.x*speed*dt,joyVec.y*speed*dt);}
       if(attackAimId!==null&&Math.hypot(attackAimVec.x,attackAimVec.y)>.1)me.angle=Math.atan2(attackAimVec.y,attackAimVec.x);
-      me.coneActive=attackHeld&&me.trait.id!=="voldemort";
-      if(me.trait.id==="voldemort"&&attackHeld){me.basicMagicTimer-=dt;if(me.basicMagicTimer<=0){me.basicMagicTimer=.62;magicProjectiles.push({ownerId:me.id,x:me.x+Math.cos(me.angle)*26,y:me.y+Math.sin(me.angle)*26,angle:me.angle,speed:540,life:1.05,kind:"basic",damage:DOT_DAMAGE,hitIds:[],age:0});}}
+      me.coneActive=attackHeld;
       if(!attackHeld)me.coneActive=false;
     }else if(me)me.coneActive=false;
     units.forEach(u=>{
@@ -479,24 +478,11 @@
     for(let i=magicProjectiles.length-1;i>=0;i--){
       const p=magicProjectiles[i],owner=units.find(u=>u.id===p.ownerId);p.age+=dt;p.life-=dt;
       const totalDist=p.speed*dt,subSteps=Math.max(1,Math.ceil(totalDist/8)),stepDist=totalDist/subSteps;
-      const projRadius=p.kind==="avada"?17:(p.kind==="crucio"?10:7);
+      const projRadius=p.kind==="avada"?17:10;
       let removed=false;
       for(let s=0;s<subSteps;s++){
         p.x+=Math.cos(p.angle)*stepDist;p.y+=Math.sin(p.angle)*stepDist;
         if(walls.some(w=>circleHitsWall(p.x,p.y,projRadius,w))){removed=true;break;}
-        if(p.kind==="basic"){
-          let hitCube=false;
-          for(let ci=powerCubes.length-1;ci>=0;ci--){
-            const c=powerCubes[ci];
-            if(Math.hypot(c.x-p.x,c.y-p.y)<=projRadius+13){
-              c.hp-=p.damage+(owner?owner.levelDamage:0);
-              addFloatText(c.x,c.y-18,`-${p.damage+(owner?owner.levelDamage:0)} 큐브`,"#ffe16a");
-              if(c.hp<=0){xpOrbs.push({x:c.x,y:c.y,age:0});powerCubes.splice(ci,1);addFloatText(c.x,c.y-28,"XP 드롭!","#ffe16a");}
-              hitCube=true;break;
-            }
-          }
-          if(hitCube){removed=true;break;}
-        }
         for(const target of units){
           if(!target.alive||target.id===p.ownerId||p.hitIds.includes(target.id))continue;
           if(Math.hypot(target.x-p.x,target.y-p.y)<=PLAYER_RADIUS+(p.kind==="avada"?17:10)){
@@ -504,13 +490,9 @@
               avadaChannels.push({ownerId:p.ownerId,targetId:target.id,remain:3,age:0,damage:p.damage});
               if(owner&&owner.alive)owner.invulnTimer=Math.max(owner.invulnTimer,3);
               addFloatText(target.x,target.y-32,"지이이잉… 아바다 충전 중!","#b9f7ff");
-            }else if(p.kind==="crucio"){
+            }else{
               applyDamage(target,25,owner);if(owner&&owner.alive){owner.hp=Math.max(0,owner.hp-10);if(owner.hp<=0)owner.alive=false;addFloatText(owner.x,owner.y-34,"반동 HP -10","#ff9aab");owner.crucioHits++;if(!owner.awakened&&owner.crucioHits>=3){owner.awakened=true;owner.awakenedSpellReady=true;addFloatText(owner.x,owner.y-58,"볼드모트 각성! 아바다 케다브라 준비","#b9f7ff");}}
               addFloatText(target.x,target.y-28,"크루시오 -25","#d4b5ff");
-            }else{
-              const dmg=p.damage+(owner?owner.levelDamage:0);
-              applyDamage(target,dmg,owner);
-              addFloatText(target.x,target.y-24,`-${dmg} 마법탄`,"#c7a5ff");
             }
             p.hitIds.push(target.id);removed=true;break;
           }
@@ -609,19 +591,10 @@
     magicProjectiles.forEach(p=>{ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);if(p.kind==="avada"){
       const pulse=.8+.2*Math.sin(p.age*35);ctx.shadowBlur=34;ctx.shadowColor="#7ffcff";ctx.fillStyle="#e9ffff";ctx.beginPath();ctx.ellipse(0,0,24*pulse,13*pulse,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=22;ctx.strokeStyle="#68f5ff";ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(-4,0,30*pulse,17*pulse,0,0,Math.PI*2);ctx.stroke();
       ctx.strokeStyle="#d6a7ff";ctx.lineWidth=3;for(let k=0;k<4;k++){ctx.beginPath();ctx.moveTo(-22+k*10,-5);ctx.lineTo(-38+k*12,Math.sin(p.age*24+k*2)*22);ctx.lineTo(-48+k*12,Math.cos(p.age*20+k)*28);ctx.stroke();}
-    }else if(p.kind==="crucio"){
+    }else{
       ctx.shadowBlur=18;ctx.shadowColor="#bd70ff";ctx.fillStyle="#b56bff";ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-10,-9);ctx.lineTo(-6,0);ctx.lineTo(-10,9);ctx.closePath();ctx.fill();ctx.strokeStyle="#f3dcff";ctx.lineWidth=2;ctx.stroke();
-    }else{ctx.shadowBlur=12;ctx.shadowColor="#b98aff";ctx.fillStyle="#d9baff";ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();}ctx.restore();});
+    }ctx.restore();});
     const me=units[0];if(me&&me.alive&&me.coneActive){ctx.save();ctx.beginPath();ctx.moveTo(me.x,me.y);ctx.arc(me.x,me.y,CONE_RADIUS,me.angle-CONE_HALF_ANGLE,me.angle+CONE_HALF_ANGLE);ctx.closePath();const grad=ctx.createRadialGradient(me.x,me.y,4,me.x,me.y,CONE_RADIUS);grad.addColorStop(0,me.specialStrikeTimer>0?"rgba(130,210,255,.85)":"rgba(255,255,190,.72)");grad.addColorStop(1,"rgba(96,245,255,.25)");ctx.fillStyle=grad;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=me.specialStrikeTimer>0?"#85c7ff":"rgba(255,246,165,.9)";ctx.stroke();ctx.restore();}
-    const aimMe=units[0];
-    if(aimMe&&aimMe.alive&&aimMe.trait.id==="voldemort"&&(attackAimId!==null||attackHeld)){
-      const aimAngle=Math.hypot(attackAimVec.x,attackAimVec.y)>.1?Math.atan2(attackAimVec.y,attackAimVec.x):aimMe.angle;
-      const maxRange=560, sx=aimMe.x+Math.cos(aimAngle)*25, sy=aimMe.y+Math.sin(aimAngle)*25;
-      let ex=aimMe.x+Math.cos(aimAngle)*maxRange, ey=aimMe.y+Math.sin(aimAngle)*maxRange;
-      for(let d=20;d<=maxRange;d+=10){const tx=aimMe.x+Math.cos(aimAngle)*d,ty=aimMe.y+Math.sin(aimAngle)*d;if(walls.some(w=>tx>=w.x-5&&tx<=w.x+w.w+5&&ty>=w.y-5&&ty<=w.y+w.h+5)){ex=tx;ey=ty;break;}}
-      ctx.save();ctx.lineCap="round";ctx.setLineDash([12,8]);ctx.lineWidth=4;ctx.strokeStyle="rgba(220,245,255,.82)";ctx.shadowBlur=9;ctx.shadowColor="#7cf5ff";ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
-      ctx.beginPath();ctx.arc(ex,ey,7,0,Math.PI*2);ctx.fillStyle="#d9ffff";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#7cf5ff";ctx.stroke();ctx.restore();
-    }
     units.forEach(u=>{if(!u.alive)return;ctx.save();ctx.beginPath();ctx.arc(u.x,u.y,PLAYER_RADIUS,0,Math.PI*2);ctx.fillStyle=u.hitFlash>0?"#fff":u.trait.color;ctx.fill();ctx.lineWidth=u.awakened?4:(u.isPlayer?3.5:2.2);ctx.strokeStyle=u.invulnTimer>0?"#8fffc0":(u.awakened?"#ffd15c":(u.isPlayer?"#ffe47a":"#fff"));ctx.stroke();if(u.invulnTimer>0){ctx.beginPath();ctx.arc(u.x,u.y,PLAYER_RADIUS+8,0,Math.PI*2);ctx.strokeStyle="rgba(143,255,192,.8)";ctx.lineWidth=3;ctx.stroke();}
       if(u.shieldHp>0){ctx.beginPath();ctx.arc(u.x,u.y,PLAYER_RADIUS+5,0,Math.PI*2);ctx.lineWidth=3;ctx.strokeStyle="#8edcff";ctx.stroke();}
       const mark=currentMarkOf(u);ctx.font=mark.length>2?"bold 13px sans-serif":"20px sans-serif";ctx.fillStyle="#081224";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(mark,u.x,u.y+1);
