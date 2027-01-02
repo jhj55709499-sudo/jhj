@@ -477,21 +477,45 @@
     if(me&&me.level>=3){domainBtn.classList.add("ready");domainBtn.textContent=me.domainCooldown>0?`영역전개 ${Math.ceil(me.domainCooldown)}초`:"영역전개";domainBtn.disabled=me.domainCooldown>0;}
     else{domainBtn.classList.remove("ready");domainBtn.disabled=true;}
     for(let i=magicProjectiles.length-1;i>=0;i--){
-      const p=magicProjectiles[i],owner=units.find(u=>u.id===p.ownerId);p.age+=dt;p.life-=dt;p.x+=Math.cos(p.angle)*p.speed*dt;p.y+=Math.sin(p.angle)*p.speed*dt;
+      const p=magicProjectiles[i],owner=units.find(u=>u.id===p.ownerId);p.age+=dt;p.life-=dt;
+      const totalDist=p.speed*dt,subSteps=Math.max(1,Math.ceil(totalDist/8)),stepDist=totalDist/subSteps;
       const projRadius=p.kind==="avada"?17:(p.kind==="crucio"?10:7);
-      let removed=walls.some(w=>circleHitsWall(p.x,p.y,projRadius,w));
-      if(!removed){
-        for(const target of units){if(!target.alive||target.id===p.ownerId||p.hitIds.includes(target.id))continue;if(Math.hypot(target.x-p.x,target.y-p.y)<=PLAYER_RADIUS+ (p.kind==="avada"?17:10)){
-          if(p.kind==="avada"){
-            avadaChannels.push({ownerId:p.ownerId,targetId:target.id,remain:3,age:0,damage:p.damage});
-            if(owner&&owner.alive)owner.invulnTimer=Math.max(owner.invulnTimer,3);
-            addFloatText(target.x,target.y-32,"지이이잉… 아바다 충전 중!","#b9f7ff");
-          }else if(p.kind==="crucio"){
-            applyDamage(target,25,owner);if(owner&&owner.alive){owner.hp=Math.max(0,owner.hp-10);if(owner.hp<=0)owner.alive=false;addFloatText(owner.x,owner.y-34,"반동 HP -10","#ff9aab");owner.crucioHits++;if(!owner.awakened&&owner.crucioHits>=3){owner.awakened=true;owner.awakenedSpellReady=true;addFloatText(owner.x,owner.y-58,"볼드모트 각성! 아바다 케다브라 준비","#b9f7ff");}}
-            addFloatText(target.x,target.y-28,"크루시오 -25","#d4b5ff");
-          }else{applyDamage(target,p.damage,owner);addFloatText(target.x,target.y-24,`-${p.damage} 마법탄`,"#c7a5ff");}
-          p.hitIds.push(target.id);removed=true;break;
-        }}
+      let removed=false;
+      for(let s=0;s<subSteps;s++){
+        p.x+=Math.cos(p.angle)*stepDist;p.y+=Math.sin(p.angle)*stepDist;
+        if(walls.some(w=>circleHitsWall(p.x,p.y,projRadius,w))){removed=true;break;}
+        if(p.kind==="basic"){
+          let hitCube=false;
+          for(let ci=powerCubes.length-1;ci>=0;ci--){
+            const c=powerCubes[ci];
+            if(Math.hypot(c.x-p.x,c.y-p.y)<=projRadius+13){
+              c.hp-=p.damage+(owner?owner.levelDamage:0);
+              addFloatText(c.x,c.y-18,`-${p.damage+(owner?owner.levelDamage:0)} 큐브`,"#ffe16a");
+              if(c.hp<=0){xpOrbs.push({x:c.x,y:c.y,age:0});powerCubes.splice(ci,1);addFloatText(c.x,c.y-28,"XP 드롭!","#ffe16a");}
+              hitCube=true;break;
+            }
+          }
+          if(hitCube){removed=true;break;}
+        }
+        for(const target of units){
+          if(!target.alive||target.id===p.ownerId||p.hitIds.includes(target.id))continue;
+          if(Math.hypot(target.x-p.x,target.y-p.y)<=PLAYER_RADIUS+(p.kind==="avada"?17:10)){
+            if(p.kind==="avada"){
+              avadaChannels.push({ownerId:p.ownerId,targetId:target.id,remain:3,age:0,damage:p.damage});
+              if(owner&&owner.alive)owner.invulnTimer=Math.max(owner.invulnTimer,3);
+              addFloatText(target.x,target.y-32,"지이이잉… 아바다 충전 중!","#b9f7ff");
+            }else if(p.kind==="crucio"){
+              applyDamage(target,25,owner);if(owner&&owner.alive){owner.hp=Math.max(0,owner.hp-10);if(owner.hp<=0)owner.alive=false;addFloatText(owner.x,owner.y-34,"반동 HP -10","#ff9aab");owner.crucioHits++;if(!owner.awakened&&owner.crucioHits>=3){owner.awakened=true;owner.awakenedSpellReady=true;addFloatText(owner.x,owner.y-58,"볼드모트 각성! 아바다 케다브라 준비","#b9f7ff");}}
+              addFloatText(target.x,target.y-28,"크루시오 -25","#d4b5ff");
+            }else{
+              const dmg=p.damage+(owner?owner.levelDamage:0);
+              applyDamage(target,dmg,owner);
+              addFloatText(target.x,target.y-24,`-${dmg} 마법탄`,"#c7a5ff");
+            }
+            p.hitIds.push(target.id);removed=true;break;
+          }
+        }
+        if(removed)break;
       }
       if(p.life<=0||p.x<0||p.y<0||p.x>worldWidth||p.y>worldHeight||removed)magicProjectiles.splice(i,1);
     }
