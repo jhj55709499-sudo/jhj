@@ -89,7 +89,7 @@
     <label for="roomInput">방 번호</label><input id="roomInput" type="text" value="954417" maxlength="10" />
     <label for="nameInput">이름</label><input id="nameInput" type="text" placeholder="닉네임을 입력하세요" maxlength="12" /><div id="guestAuthPanel" class="security-box" style="display:none"><label for="authCodeInput">방장이 알려준 6자리 2차 인증 코드</label><input id="authCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="6자리 코드" /><div class="muted">정식 온라인 인증은 서버 연결이 필요합니다. 현재 데모에서는 같은 브라우저에 저장된 방장 코드와 비교합니다.</div></div>
     <button id="enterBtn" type="button" class="btn btn-primary">입장하기 →</button>
-    <div id="hostShareBox" class="host-box"><div style="font-size:12px;font-weight:900;color:#ffd86b;margin-bottom:8px;">방장 전용 초대 링크 공유</div><div class="row"><button id="copyLinkBtn" type="button" class="btn btn-gold btn-sm">초대 링크 복사</button><button id="previewGuestBtn" type="button" class="btn btn-ghost btn-sm">참가자 화면 보기</button></div><div id="copyStatus" class="copy-msg">&nbsp;</div><div id="hostSecurityPanel" class="security-box"><div style="font-size:12px;font-weight:900">🔐 매번 새로 발급되는 2차 인증 코드</div><div id="hostSecurityCode" class="security-code">입장 후 발급</div><img id="inviteQr" class="qr-image" alt="초대 QR 코드" /><div class="muted">QR을 찍어 초대 링크로 접속한 뒤, 방장이 알려준 6자리 코드를 입력하세요. 현재 파일은 같은 브라우저에서만 코드 검증이 가능하며, 다른 기기 간 실시간 인증에는 서버가 필요합니다.</div></div></div>
+    <div id="hostShareBox" class="host-box"><div style="font-size:12px;font-weight:900;color:#ffd86b;margin-bottom:8px;">방장 전용 초대 링크 공유</div><div class="row"><button id="copyLinkBtn" type="button" class="btn btn-gold btn-sm">초대 링크 복사</button><button id="previewGuestBtn" type="button" class="btn btn-ghost btn-sm">참가자 화면 보기</button></div><div id="copyStatus" class="copy-msg">&nbsp;</div><div id="hostSecurityPanel" class="security-box"><div style="font-size:12px;font-weight:900">🔐 매번 새로 발급되는 2차 인증 코드</div><div id="hostSecurityCode" class="security-code">입장 후 발급</div><img id="inviteQr" class="qr-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Crect width='150' height='150' fill='%23ffffff'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23091529' font-size='13'%3EQR 대기중%3C/text%3E%3C/svg%3E" alt="초대 QR 코드" /><div class="muted">QR을 찍어 초대 링크로 접속한 뒤, 방장이 알려준 6자리 코드를 입력하세요. 현재 파일은 같은 브라우저에서만 코드 검증이 가능하며, 다른 기기 간 실시간 인증에는 서버가 필요합니다.</div></div></div>
   </div>
 </section>
 <section id="lobbyScreen" class="screen">
@@ -103,7 +103,7 @@
       <div id="lobbyHostSecurityPanel" class="security-box" style="display:none;text-align:center;">
         <div style="font-size:12px;font-weight:900">🔐 방장 전용 2차 인증 코드</div>
         <div id="lobbyHostSecurityCode" class="security-code">입장 후 발급</div>
-        <img id="lobbyInviteQr" class="qr-image" alt="초대 QR 코드" />
+        <img id="lobbyInviteQr" class="qr-image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Crect width='150' height='150' fill='%23ffffff'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23091529' font-size='13'%3EQR 대기중%3C/text%3E%3C/svg%3E" alt="초대 QR 코드" />
         <div id="qrHelpText" class="muted">QR이 보이지 않으면 인터넷 연결을 확인하고 초대 링크 복사를 이용하세요.</div>
       </div>
     </div>
@@ -179,13 +179,12 @@
   function applyRoleView() {
     roomInput.value=roomCode;
     if(isHost) { entryModeBadge.textContent="👑 방장 입장 및 방 관리"; roomBannerText.textContent=`ROOM ${roomCode} · 방장 개설 방`; rolePill.textContent="방장"; roomInput.readOnly=false; enterBtn.textContent="방장으로 입장 →"; hostShareBox.style.display="block"; hostSecurityPanel.style.display="block"; guestAuthPanel.style.display="none"; lobbyHostLinkWrap.style.display="block"; lobbyHostSecurityPanel.style.display="block"; }
-    else { entryModeBadge.textContent="🎮 학생 입장"; roomBannerText.textContent=`ROOM ${roomCode} · 초대받은 방`; rolePill.textContent="참가자"; roomInput.readOnly=true; enterBtn.textContent="학생 입장 →"; hostShareBox.style.display="none"; hostSecurityPanel.style.display="none"; hostSecurityCode.textContent="방장 전용"; inviteQr.removeAttribute("src"); lobbyHostSecurityPanel.style.display="none"; lobbyHostSecurityCode.textContent="방장 전용"; lobbyInviteQr.removeAttribute("src"); guestAuthPanel.style.display="block"; lobbyHostLinkWrap.style.display="none"; }
+    else { entryModeBadge.textContent="🎮 학생 입장"; roomBannerText.textContent=`ROOM ${roomCode} · 초대받은 방`; rolePill.textContent="참가자"; roomInput.readOnly=true; enterBtn.textContent="학생 입장 →"; hostShareBox.style.display="none"; hostSecurityPanel.style.display="none"; hostSecurityCode.textContent="방장 전용"; lobbyHostSecurityPanel.style.display="none"; lobbyHostSecurityCode.textContent="방장 전용"; guestAuthPanel.style.display="block"; lobbyHostLinkWrap.style.display="none"; }
   }
   copyLinkBtn.addEventListener("click",()=>copyInviteLink(copyStatus));
   lobbyCopyLinkBtn.addEventListener("click",()=>copyInviteLink(quizFeedback));
   previewGuestBtn.addEventListener("click",()=>{ roomCode=roomInput.value.trim()||"954417"; isHost=false; copyStatus.innerHTML="&nbsp;"; applyRoleView(); });
   enterBtn.addEventListener("click",()=>{
-    // 방장 입장은 비밀번호 확인 후 진행 (단독 HTML의 간단한 화면 잠금이며 서버 보안은 아님)
     if(isHost){
       const hostPassword=window.prompt("방장 비밀번호를 입력하세요.");
       if(hostPassword===null) return;
@@ -229,7 +228,6 @@
   const WALL_SIZE=78;
   function buildWalls(){
     walls=[];
-    // 넓은 전장에 시야와 이동 경로를 만드는 장애물 배치
     const blocks=[
       [worldWidth*.25,worldHeight*.24,2,1],[worldWidth*.48,worldHeight*.18,1,2],[worldWidth*.70,worldHeight*.28,2,1],
       [worldWidth*.18,worldHeight*.48,1,2],[worldWidth*.39,worldHeight*.43,2,1],[worldWidth*.62,worldHeight*.48,1,2],[worldWidth*.82,worldHeight*.52,1,1],
@@ -266,7 +264,6 @@
   function applyDamage(target,dmg,attacker){
     if(!target.alive||dmg<=0||target.invulnTimer>0)return;
     if(attacker&&attacker.damageBoostTimer>0)dmg*=2;
-    // 아이언 팬티 보호막이 먼저 피해를 흡수한다.
     if(target.shieldHp>0){const absorbed=Math.min(target.shieldHp,dmg);target.shieldHp=Math.max(0,target.shieldHp-absorbed);dmg-=absorbed;}
     if(dmg>0)target.hp=Math.max(0,target.hp-dmg);
     target.hitFlash=.12;
@@ -366,7 +363,6 @@
     if(e.pointerId!==skillAimId)return;e.preventDefault();skillAimId=null;const me=units[0];
     if(skillAimMoved&&me&&Math.hypot(skillAimVec.x,skillAimVec.y)>.1)me.angle=Math.atan2(skillAimVec.y,skillAimVec.x);
     if(running&&me&&me.alive&&me.trait.id==="thunderlord"&&me.awakened&&me.thunderAimTimer!==0){
-      // While targeting, releasing the stick confirms the exact point. No countdown.
       me.thunderAimTimer=0;me.flightTimer=0;me.invulnTimer=Math.max(0,me.invulnTimer);
       thunderZones.push({ownerId:me.id,x:me.thunderAimX,y:me.thunderAimY,r:66,remain:6,tickAccum:0});
       units.forEach(t=>{if(t.alive&&t.id!==me.id&&Math.hypot(t.x-me.thunderAimX,t.y-me.thunderAimY)<=66+PLAYER_RADIUS)applyDamage(t,55,me);});
@@ -426,12 +422,11 @@
     units.forEach(src=>{if(!src.alive||src.trait.id!=="piggy")return;if(src.piggyActiveTimer>0){const radius=src.awakened?PIGGY_BASE_RADIUS*2:PIGGY_BASE_RADIUS;units.forEach(other=>{if(!other.alive||other.id===src.id)return;if(Math.hypot(other.x-src.x,other.y-src.y)<=radius+PLAYER_RADIUS)other.slowed=true;});}});
     if(me&&me.alive&&me.chrysalisTimer<=0&&me.stunTimer<=0){
       const mag=Math.hypot(joyVec.x,joyVec.y);let speed=BASE_SPEED;if(me.slowed)speed*=.55;
-      if(mag>.08){me.angle=Math.atan2(joyVec.y,joyVec.x);moveWithWalls(me,joyVec.x*speed*dt,joyVec.y*speed*dt);      }
+      if(mag>.08){me.angle=Math.atan2(joyVec.y,joyVec.x);moveWithWalls(me,joyVec.x*speed*dt,joyVec.y*speed*dt);}
       if(attackAimId!==null&&Math.hypot(attackAimVec.x,attackAimVec.y)>.1)me.angle=Math.atan2(attackAimVec.y,attackAimVec.x);
       me.coneActive=attackHeld&&me.trait.id!=="voldemort";
       if(me.trait.id==="voldemort"&&attackHeld){me.basicMagicTimer-=dt;if(me.basicMagicTimer<=0){me.basicMagicTimer=.62;magicProjectiles.push({ownerId:me.id,x:me.x+Math.cos(me.angle)*26,y:me.y+Math.sin(me.angle)*26,angle:me.angle,speed:540,life:1.05,kind:"basic",damage:DOT_DAMAGE,hitIds:[],age:0});}}
       if(!attackHeld)me.coneActive=false;
-      
     }else if(me)me.coneActive=false;
     units.forEach(u=>{
       if(!u.alive||u.isPlayer||(timeStopTimer>0&&u.id!==timeStopOwnerId))return;u.aiSkillTimer-=dt;
@@ -447,7 +442,6 @@
       let removed=false;
       for(const target of units){if(!target.alive||target.id===p.ownerId||p.hitIds.includes(target.id))continue;if(Math.hypot(target.x-p.x,target.y-p.y)<=PLAYER_RADIUS+ (p.kind==="avada"?17:10)){
         if(p.kind==="avada"){
-          // 명중 후 3초간 마법 에너지를 집중한 뒤 폭발한다.
           avadaChannels.push({ownerId:p.ownerId,targetId:target.id,remain:3,age:0,damage:p.damage});
           if(owner&&owner.alive)owner.invulnTimer=Math.max(owner.invulnTimer,3);
           addFloatText(target.x,target.y-32,"지이이잉… 아바다 충전 중!","#b9f7ff");
@@ -464,7 +458,6 @@
       ch.remain-=dt;ch.age+=dt;
       if(!owner||!owner.alive||!target||!target.alive){avadaChannels.splice(i,1);continue;}
       if(ch.remain<=0){
-        // 폭발 피해는 보호막을 무시하고 실제 HP에 적용한다.
         if(target.invulnTimer<=0){target.hp=Math.max(0,target.hp-ch.damage);target.hitFlash=.3;if(target.hp<=0){target.hp=0;target.alive=false;if(owner.alive)owner.kills++;}}
         owner.hp=Math.max(0,owner.hp-10);if(owner.hp<=0)owner.alive=false;
         addFloatText(target.x,target.y-34,"💥 아바다 폭발! -99 HP","#b9f7ff");
@@ -531,7 +524,6 @@
     ctx.strokeStyle="rgba(180,230,190,.10)";ctx.lineWidth=1;
     for(let x=0;x<worldWidth;x+=44){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,worldHeight);ctx.stroke();}for(let y=0;y<worldHeight;y+=44){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(worldWidth,y);ctx.stroke();}
     ctx.strokeStyle="#a6d8b7";ctx.lineWidth=8;ctx.strokeRect(4,4,worldWidth-8,worldHeight-8);
-    // 안전 구역 밖을 덮는 독구름과 경계선
     ctx.save();ctx.beginPath();ctx.rect(0,0,worldWidth,worldHeight);ctx.arc(hazard.x,hazard.y,hazard.r,0,Math.PI*2,true);ctx.fillStyle="rgba(124,55,164,.43)";ctx.fill("evenodd");ctx.restore();
     ctx.beginPath();ctx.arc(hazard.x,hazard.y,hazard.r,0,Math.PI*2);ctx.lineWidth=5;ctx.strokeStyle="#c78cff";ctx.stroke();
     ctx.fillStyle="#f0d5ff";ctx.font="bold 14px sans-serif";ctx.textAlign="center";ctx.fillText(`독구름 확산 · 안전구역 ${Math.ceil(hazard.r)}`,hazard.x,hazard.y-hazard.r+24);
@@ -550,14 +542,12 @@
     }else if(p.kind==="crucio"){
       ctx.shadowBlur=18;ctx.shadowColor="#bd70ff";ctx.fillStyle="#b56bff";ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-10,-9);ctx.lineTo(-6,0);ctx.lineTo(-10,9);ctx.closePath();ctx.fill();ctx.strokeStyle="#f3dcff";ctx.lineWidth=2;ctx.stroke();
     }else{ctx.shadowBlur=12;ctx.shadowColor="#b98aff";ctx.fillStyle="#d9baff";ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();}ctx.restore();});
-        const me=units[0];if(me&&me.alive&&me.coneActive){ctx.save();ctx.beginPath();ctx.moveTo(me.x,me.y);ctx.arc(me.x,me.y,CONE_RADIUS,me.angle-CONE_HALF_ANGLE,me.angle+CONE_HALF_ANGLE);ctx.closePath();const grad=ctx.createRadialGradient(me.x,me.y,4,me.x,me.y,CONE_RADIUS);grad.addColorStop(0,me.specialStrikeTimer>0?"rgba(130,210,255,.85)":"rgba(255,255,190,.72)");grad.addColorStop(1,"rgba(96,245,255,.25)");ctx.fillStyle=grad;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=me.specialStrikeTimer>0?"#85c7ff":"rgba(255,246,165,.9)";ctx.stroke();ctx.restore();}
-    // 파이퍼처럼 원거리 평타를 쓰는 캐릭터는 조준 중 예상 발사 경로를 표시한다.
+    const me=units[0];if(me&&me.alive&&me.coneActive){ctx.save();ctx.beginPath();ctx.moveTo(me.x,me.y);ctx.arc(me.x,me.y,CONE_RADIUS,me.angle-CONE_HALF_ANGLE,me.angle+CONE_HALF_ANGLE);ctx.closePath();const grad=ctx.createRadialGradient(me.x,me.y,4,me.x,me.y,CONE_RADIUS);grad.addColorStop(0,me.specialStrikeTimer>0?"rgba(130,210,255,.85)":"rgba(255,255,190,.72)");grad.addColorStop(1,"rgba(96,245,255,.25)");ctx.fillStyle=grad;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=me.specialStrikeTimer>0?"#85c7ff":"rgba(255,246,165,.9)";ctx.stroke();ctx.restore();}
     const aimMe=units[0];
     if(aimMe&&aimMe.alive&&aimMe.trait.id==="voldemort"&&(attackAimId!==null||attackHeld)){
       const aimAngle=Math.hypot(attackAimVec.x,attackAimVec.y)>.1?Math.atan2(attackAimVec.y,attackAimVec.x):aimMe.angle;
       const maxRange=560, sx=aimMe.x+Math.cos(aimAngle)*25, sy=aimMe.y+Math.sin(aimAngle)*25;
       let ex=aimMe.x+Math.cos(aimAngle)*maxRange, ey=aimMe.y+Math.sin(aimAngle)*maxRange;
-      // 벽에 닿는 지점에서 궤적을 끊어 실제로 막히는 경로를 보여준다.
       for(let d=20;d<=maxRange;d+=10){const tx=aimMe.x+Math.cos(aimAngle)*d,ty=aimMe.y+Math.sin(aimAngle)*d;if(walls.some(w=>tx>=w.x-5&&tx<=w.x+w.w+5&&ty>=w.y-5&&ty<=w.y+w.h+5)){ex=tx;ey=ty;break;}}
       ctx.save();ctx.lineCap="round";ctx.setLineDash([12,8]);ctx.lineWidth=4;ctx.strokeStyle="rgba(220,245,255,.82)";ctx.shadowBlur=9;ctx.shadowColor="#7cf5ff";ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
       ctx.beginPath();ctx.arc(ex,ey,7,0,Math.PI*2);ctx.fillStyle="#d9ffff";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#7cf5ff";ctx.stroke();ctx.restore();
@@ -569,7 +559,6 @@
       ctx.font="bold 11px sans-serif";ctx.fillStyle="#fff";const shieldText=u.shieldHp>0?` +🛡${Math.ceil(u.shieldHp)}`:"",statusSuffix=u.stunTimer>0?" [기절]":"";ctx.fillText(`${u.name}[${currentTierOf(u)}] (${Math.ceil(u.hp)}${shieldText})${statusSuffix}`,u.x,by-6);ctx.restore();});
     floatTexts.forEach(ft=>{ctx.save();ctx.globalAlpha=Math.max(0,ft.life);ctx.font="bold 12px sans-serif";ctx.fillStyle=ft.color;ctx.textAlign="center";ctx.fillText(ft.text,ft.x,ft.y);ctx.restore();});
     ctx.restore();
-    // 화면 모서리에 현재 안전구역 상태 표시
     ctx.fillStyle="rgba(6,15,31,.82)";ctx.fillRect(width-154,height-174,142,30);
     ctx.fillStyle="#e7c7ff";ctx.font="bold 11px sans-serif";ctx.textAlign="center";ctx.fillText("🟣 독구름이 좁혀집니다",width-83,height-155);
   }
